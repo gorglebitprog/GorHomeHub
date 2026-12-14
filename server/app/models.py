@@ -29,8 +29,37 @@ class Role(Base):
 
 class TaskStatus(str, Enum):
     open = "open"
+    review = "review"
     done = "done"
     confirmed = "confirmed"
+
+
+class TaskImportance(str, Enum):
+    low = "low"
+    normal = "normal"
+    high = "high"
+
+
+IMPORTANCE_LABELS = {
+    TaskImportance.low.value: "низкая",
+    TaskImportance.normal.value: "обычная",
+    TaskImportance.high.value: "высокая",
+}
+
+
+def task_visible(assignee_id: int | None, created_by_id: int | None, user_id: int | None) -> bool:
+    if assignee_id is None:
+        return True
+    if user_id is None:
+        return False
+    return assignee_id == user_id or created_by_id == user_id
+
+
+def importance_rank(value: str | None) -> int:
+    return {TaskImportance.high.value: 0, TaskImportance.normal.value: 1, TaskImportance.low.value: 2}.get(
+        value or TaskImportance.normal.value,
+        1,
+    )
 
 
 class EventKind(str, Enum):
@@ -79,7 +108,15 @@ class Task(Base):
     title: Mapped[str] = mapped_column(String(200))
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     assignee_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     status: Mapped[str] = mapped_column(String(20), default=TaskStatus.open.value)
+    importance: Mapped[str] = mapped_column(
+        String(20),
+        default=TaskImportance.normal.value,
+        server_default="'normal'",
+    )
+    needs_control: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    archived: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     due_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
@@ -89,6 +126,52 @@ class Task(Base):
         back_populates="assigned_tasks",
         foreign_keys=[assignee_id],
     )
+    creator: Mapped[User | None] = relationship(foreign_keys=[created_by_id])
+
+    def apply_status(self, status: str) -> None:
+        self.status = status
+        self.archived = status in {TaskStatus.done.value, TaskStatus.confirmed.value}
+
+    def status_change_error(self, actor_id: int | None, status: str) -> str | None:
+        if self.archived:
+            return "Задача уже в архиве"
+        if self.needs_control:
+            if status == TaskStatus.review.value:
+                if self.status != TaskStatus.open.value:
+                    return "На проверку можно отправить только открытую задачу"
+                if self.assignee_id is not None and actor_id != self.assignee_id:
+                    return "На проверку отправляет исполнитель"
+                return None
+            if status in {TaskStatus.done.value, TaskStatus.confirmed.value}:
+                if actor_id is None or actor_id != self.created_by_id:
+                    return "В архив отправляет создатель задачи"
+                return None
+            return None
+        if status == TaskStatus.review.value:
+            return "У этой задачи нет контроля"
+        if status in {TaskStatus.done.value, TaskStatus.confirmed.value}:
+            allowed = {self.created_by_id, self.assignee_id} - {None}
+            if allowed and actor_id not in allowed:
+                return "Сделано может отметить исполнитель или автор"
+        return None
+
+    def remind_error(self, actor_id: int | None) -> str | None:
+        if self.archived or self.status != TaskStatus.open.value:
+            return "Напомнить можно только по открытой задаче"
+        if self.assignee_id is None:
+            return "У задачи нет исполнителя"
+        if actor_id is None or actor_id == self.assignee_id:
+            return "Нельзя напомнить себе"
+        if self.created_by_id != actor_id:
+            return "Напоминает автор задачи"
+        return None
+
+    @property
+    def created_by_name(self) -> str | None:
+        creator = self.creator
+        if creator is None:
+            return None
+        return creator.display_name
 
 
 class AuthSession(Base):
@@ -132,6 +215,29 @@ class PresenceMemberState(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
     home: Mapped[bool] = mapped_column(Boolean, default=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
+class TaskNotice(Base):
+    __tablename__ = "task_notices"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id"))
+    title: Mapped[str] = mapped_column(String(200))
+    from_name: Mapped[str] = mapped_column(String(100), default="")
+    kind: Mapped[str] = mapped_column(String(20), default="done")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class TaskReminder(Base):
+    __tablename__ = "task_reminders"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id"))
+    assignee_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    title: Mapped[str] = mapped_column(String(200))
+    from_name: Mapped[str] = mapped_column(String(100), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
 class ArrivalEvent(Base):

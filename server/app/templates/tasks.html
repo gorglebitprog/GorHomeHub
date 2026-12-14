@@ -3,7 +3,7 @@
 {% block content %}
 <section class="card">
   <h2>Активные</h2>
-  {% set active = tasks | selectattr("status", "equalto", "open") | list %}
+  {% set active = tasks | rejectattr("archived") | list %}
   {% if active %}
   <ul class="events">
     {% for task in active %}
@@ -11,6 +11,9 @@
       <div>
         <strong>{{ task.title }}</strong>
         <span>
+          <span class="pill {{ task.importance }}">{{ importance_labels.get(task.importance, "обычная") }}</span>
+          {% if task.needs_control %}<span class="pill">контроль</span>{% endif %}
+          {% if task.status == "review" %}к проверке · {% endif %}
           {% if task.assignee %}{{ task.assignee.display_name }}{% else %}без исполнителя{% endif %}
           {% if task.due_at %} · до {{ task.due_at.strftime("%Y-%m-%d") }}{% endif %}
         </span>
@@ -18,10 +21,32 @@
         <span>{{ task.description }}</span>
         {% endif %}
       </div>
-      <form method="post" action="/web/tasks/{{ task.id }}/status">
-        <input type="hidden" name="status" value="done">
-        <button type="submit">Сделано</button>
-      </form>
+      <div class="actions">
+        {% if task.needs_control %}
+          {% if task.status == "open" and (task.assignee_id is none or (current_user and task.assignee_id == current_user.id)) %}
+          <form method="post" action="/web/tasks/{{ task.id }}/status">
+            <input type="hidden" name="status" value="review">
+            <button type="submit">К проверке</button>
+          </form>
+          {% endif %}
+          {% if current_user and task.created_by_id == current_user.id %}
+          <form method="post" action="/web/tasks/{{ task.id }}/status">
+            <input type="hidden" name="status" value="done">
+            <button type="submit">В архив</button>
+          </form>
+          {% endif %}
+        {% elif task.status == "open" and ((task.created_by_id is none and task.assignee_id is none) or (current_user and (task.created_by_id == current_user.id or task.assignee_id == current_user.id))) %}
+          <form method="post" action="/web/tasks/{{ task.id }}/status">
+            <input type="hidden" name="status" value="done">
+            <button type="submit">Сделано</button>
+          </form>
+        {% endif %}
+        {% if task.status == "open" and task.assignee_id and current_user and task.created_by_id == current_user.id and task.assignee_id != current_user.id %}
+        <form method="post" action="/web/tasks/{{ task.id }}/remind">
+          <button type="submit" class="ghost">Напомнить</button>
+        </form>
+        {% endif %}
+      </div>
     </li>
     {% endfor %}
   </ul>
@@ -30,11 +55,42 @@
   {% endif %}
 </section>
 
+{% set archive = tasks | selectattr("archived") | list %}
+{% if archive %}
+<section class="card">
+  <h2>Архив</h2>
+  <ul class="events">
+    {% for task in archive %}
+    <li>
+      <div>
+        <strong>{{ task.title }}</strong>
+        <span>
+          <span class="pill {{ task.importance }}">{{ importance_labels.get(task.importance, "обычная") }}</span>
+          архив
+          {% if task.assignee %} · {{ task.assignee.display_name }}{% endif %}
+          {% if task.due_at %} · до {{ task.due_at.strftime("%Y-%m-%d") }}{% endif %}
+        </span>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
 <section class="card">
   <h2>Новая задача</h2>
   <form method="post" action="/web/tasks" class="stack">
     <label>Название
       <input name="title" required maxlength="200" placeholder="Вынести мусор">
+    </label>
+    <label>Важность
+      <select name="importance">
+        {% for item in importances %}
+        <option value="{{ item.value }}" {% if item.value == "normal" %}selected{% endif %}>
+          {{ importance_labels[item.value] }}
+        </option>
+        {% endfor %}
+      </select>
     </label>
     <label>Кто
       <select name="assignee_id">
@@ -46,6 +102,10 @@
     </label>
     <label>До какой даты
       <input name="due_at" type="date">
+    </label>
+    <label class="check">
+      <input type="checkbox" name="needs_control" value="1">
+      Контролировать
     </label>
     <label>Заметка
       <input name="description" maxlength="500" placeholder="необязательно">

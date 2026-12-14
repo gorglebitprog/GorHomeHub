@@ -35,24 +35,24 @@ Install these on the PC you use to build and run the project.
 Needs `winget`. JDK 17 may require an elevated PowerShell. Android Studio is not required.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\install-server.ps1
-powershell -ExecutionPolicy Bypass -File .\install-android.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\install-server.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\install-android.ps1
 ```
 
-- `install-server.ps1` — Python 3.12 (if missing) + venv + packages from `server/requirements.txt`
-- `install-android.ps1` — OpenJDK 17 (if missing), Android SDK API 36, Gradle wrapper + app libraries (`assembleDebug`). SDK only: add `-SkipBuild`
+- `scripts\install-server.ps1` — Python 3.12 (if missing) + venv + packages from `server/requirements.txt`
+- `scripts\install-android.ps1` — OpenJDK 17 (if missing), Android SDK API 36, Gradle wrapper + app libraries (`assembleDebug`). SDK only: add `-SkipBuild`
 
 ## Как запустить сервер
 
 Нужен Python 3.12+. Если ещё нет папки `server\.venv`, один раз из корня репозитория:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\install-server.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\install-server.ps1
 ```
 
 Дальше сервер поднимается так:
 
-1. Двойной клик по `start-server.bat` в корне репозитория.
+1. Двойной клик по `start-server.bat` в корне репозитория. Окно консоли не остаётся: сервер сидит в трее. Двойной щелчок по значку открывает сайт, пункт «Остановить» выключает сервер. Лог: `server/data/server.log`.
 2. Или в PowerShell:
 
 ```powershell
@@ -67,7 +67,7 @@ cd server
 - на этом компьютере: http://127.0.0.1:8000
 - с телефона в том же Wi‑Fi: `http://<IP_компьютера>:8000` (IP смотри в `ipconfig`, обычно что-то вроде `192.168.100.189`)
 
-Первый вход в веб создаёт администратора (логин от 2 символов, пароль от 4). Остановка: **Ctrl+C** в окне сервера.
+Первый вход в веб создаёт администратора (логин от 2 символов, пароль от 4). Если сервер запущен из `start-server.bat`, остановите его пунктом «Остановить» у значка в трее. Если из PowerShell — **Ctrl+C**.
 
 Проверка, что жив: http://127.0.0.1:8000/health  
 База SQLite: `server/data/gorhomehub.db` (создаётся при первом старте). Недостающие таблицы и колонки сервер добавляет сам, старые строки не трогает.

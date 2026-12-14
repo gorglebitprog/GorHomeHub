@@ -3,20 +3,16 @@ setlocal
 cd /d "%~dp0"
 
 if not exist "server\.venv\Scripts\python.exe" (
-    echo Virtual env not found.
-    echo Create it once:
-    echo   python -m venv server\.venv
-    echo   server\.venv\Scripts\python.exe -m pip install -r server\requirements.txt
-    pause
-    exit /b 1
+    echo Virtual env not found. Running install-server.ps1 ...
+    echo.
+    powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\install-server.ps1" -NoPause
+    if errorlevel 1 (
+        echo.
+        echo Server install failed.
+        pause
+        exit /b 1
+    )
 )
 
-echo Open in browser: http://127.0.0.1:8000
-echo.
-echo Stop: Ctrl+C
-echo.
-
-cd server
-".venv\Scripts\python.exe" -m uvicorn app.main:app --host 0.0.0.0 --port 8000
-echo.
-pause
+start "GorHomeHub" powershell -NoProfile -STA -ExecutionPolicy Bypass -File "%~dp0scripts\server-tray.ps1"
+exit /b 0

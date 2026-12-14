@@ -56,3 +56,7 @@ def sync_schema() -> None:
 
 def apply_schema() -> None:
     sync_schema()
+    with engine.begin() as conn:
+        conn.execute(
+            text("UPDATE tasks SET archived = 1 WHERE status IN ('done', 'confirmed')"),
+        )

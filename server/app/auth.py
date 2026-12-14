@@ -1,6 +1,6 @@
 import secrets
 
-from fastapi import Request
+from fastapi import HTTPException, Request
 from sqlalchemy.orm import Session, joinedload
 
 from app.models import AuthSession, Role, User, UserRole
@@ -73,6 +73,20 @@ def can_see_family(user: User | None, db: Session | None = None) -> bool:
         if row is not None:
             return bool(row.admin or row.see_family)
     return user.role in {UserRole.admin.value, UserRole.parent.value}
+
+
+def require_user(request: Request, db: Session) -> User:
+    user = user_from_request(request, db)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    return user
+
+
+def require_admin(request: Request, db: Session) -> User:
+    user = require_user(request, db)
+    if not is_admin(user, db):
+        raise HTTPException(status_code=403, detail="Только администратор")
+    return user
 
 
 def wants_json(request: Request) -> bool:

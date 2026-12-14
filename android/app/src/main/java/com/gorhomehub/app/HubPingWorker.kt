@@ -18,8 +18,14 @@ class HubPingWorker(
         val app = applicationContext as GorHomeHubApp
         val online = runCatching { app.api.ping() }.isSuccess
         LauncherIcon.setOnline(applicationContext, online)
+        if (online) {
+            runCatching { Outbox(applicationContext).flush(app.api) }
+        }
         if (online && app.session.isLoggedIn) {
             runCatching { ArrivalPoller.poll(app) }
+            runCatching { TaskPoller.poll(app) }
+            runCatching { ReminderPoller.poll(app) }
+            runCatching { NoticePoller.poll(app) }
         }
         return Result.success()
     }

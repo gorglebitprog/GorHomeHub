@@ -42,6 +42,9 @@ class PresenceWatchService : Service() {
                     break
                 }
                 runCatching { ArrivalPoller.poll(app) }
+                runCatching { TaskPoller.poll(app) }
+                runCatching { ReminderPoller.poll(app) }
+                runCatching { NoticePoller.poll(app) }
                 delay(20_000)
             }
         }

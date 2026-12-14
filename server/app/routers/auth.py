@@ -2,11 +2,13 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.auth import COOKIE_NAME, drop_session, issue_session, token_from_request, user_from_request
+from sqlalchemy.exc import IntegrityError
+
+from app.auth import COOKIE_NAME, drop_session, issue_session, require_user, token_from_request
 from app.db import get_db
 from app.models import User
 from app.schemas import UserOut
-from app.security import verify_password
+from app.security import hash_password, verify_password
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -35,11 +37,36 @@ def login_json(body: LoginIn, db: Session = Depends(get_db)) -> LoginOut:
     return LoginOut(token=token, user=UserOut.model_validate(user))
 
 
+class AccountIn(BaseModel):
+    display_name: str = Field(min_length=1, max_length=100)
+    login: str = Field(min_length=2, max_length=50)
+    password: str = ""
+
+
 @router.get("/me", response_model=UserOut)
 def me(request: Request, db: Session = Depends(get_db)) -> User:
-    user = user_from_request(request, db)
-    if user is None:
-        raise HTTPException(status_code=401, detail="Not authenticated")
+    return require_user(request, db)
+
+
+@router.patch("/me", response_model=UserOut)
+def update_me(body: AccountIn, request: Request, db: Session = Depends(get_db)) -> User:
+    user = require_user(request, db)
+    login = body.login.strip()
+    display_name = body.display_name.strip()
+    if len(login) < 2 or not display_name:
+        raise HTTPException(status_code=400, detail="Нужны имя и логин")
+    if body.password and len(body.password) < 4:
+        raise HTTPException(status_code=400, detail="Пароль — минимум 4 символа или пусто")
+    user.login = login
+    user.display_name = display_name
+    if body.password:
+        user.password_hash = hash_password(body.password)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Такой логин уже есть")
+    db.refresh(user)
     return user
 
 

@@ -13,6 +13,7 @@ class GorHomeHubApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        LauncherIcon.install(this)
         session = SessionStore(this)
         api = HubApi(session)
         HubPingWorker.schedule(this)
@@ -21,8 +22,5 @@ class GorHomeHubApp : Application() {
             ExistingWorkPolicy.KEEP,
             OneTimeWorkRequestBuilder<HubPingWorker>().build(),
         )
-        if (session.isLoggedIn) {
-            PresenceWatchService.start(this)
-        }
     }
 }

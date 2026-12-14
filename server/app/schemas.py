@@ -2,7 +2,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-from app.models import TaskStatus
+from app.models import TaskImportance, TaskStatus
 
 
 class HouseholdOut(BaseModel):
@@ -40,6 +40,8 @@ class TaskCreate(BaseModel):
     assignee_id: int | None = None
     due_at: datetime | None = None
     household_id: int | None = None
+    importance: TaskImportance = TaskImportance.normal
+    needs_control: bool = False
 
 
 class TaskUpdate(BaseModel):
@@ -48,6 +50,8 @@ class TaskUpdate(BaseModel):
     assignee_id: int | None = None
     status: TaskStatus | None = None
     due_at: datetime | None = None
+    importance: TaskImportance | None = None
+    needs_control: bool | None = None
 
 
 class TaskOut(BaseModel):
@@ -56,7 +60,12 @@ class TaskOut(BaseModel):
     title: str
     description: str | None
     assignee_id: int | None
+    created_by_id: int | None = None
+    created_by_name: str | None = None
     status: str
+    importance: str = TaskImportance.normal.value
+    needs_control: bool = False
+    archived: bool = False
     due_at: datetime | None
     created_at: datetime
     updated_at: datetime

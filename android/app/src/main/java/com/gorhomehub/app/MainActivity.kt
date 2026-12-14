@@ -19,6 +19,14 @@ class MainActivity : ComponentActivity() {
     private val notifications =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
+    override fun onStart() {
+        super.onStart()
+        val app = application as GorHomeHubApp
+        if (app.session.isLoggedIn) {
+            runCatching { PresenceWatchService.start(app) }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 33) {

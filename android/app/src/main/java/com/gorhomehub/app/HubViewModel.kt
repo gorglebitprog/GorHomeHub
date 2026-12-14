@@ -7,14 +7,27 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.time.LocalDate
+import java.time.YearMonth
 
 private data class RefreshPack(
     val tasks: List<TaskDto>,
     val users: List<UserDto>,
     val events: List<EventDto>,
     val presence: PresenceDto?,
+    val roles: List<RoleDto>,
+    val householdId: Int,
+    val householdName: String,
+    val isAdmin: Boolean,
+    val canSeeFamily: Boolean,
+    val router: RouterDto?,
+    val tailscaleUrl: String,
 )
 
 data class HubUiState(
@@ -30,13 +43,55 @@ data class HubUiState(
     val tasks: List<TaskDto> = emptyList(),
     val users: List<UserDto> = emptyList(),
     val newTitle: String = "",
+    val taskAssigneeId: Int? = null,
+    val taskDue: String = "",
+    val taskNote: String = "",
+    val taskImportance: String = "normal",
+    val taskNeedsControl: Boolean = false,
+    val userId: Int = 0,
+    val calYear: Int = 0,
+    val calMonth: Int = 0,
+    val pickedDay: String = "",
+    val eventTitle: String = "",
+    val eventDate: String = "",
+    val eventNote: String = "",
     val tab: String = "tasks",
     val settingsSaved: Boolean = false,
     val hubSleeping: Boolean = false,
+    val updateAvailable: Boolean = false,
+    val updateName: String = "",
+    val updateBusy: Boolean = false,
+    val pendingCount: Int = 0,
     val events: List<EventDto> = emptyList(),
     val presence: PresenceDto? = null,
     val role: String = "",
     val canSeeFamily: Boolean = false,
+    val isAdmin: Boolean = false,
+    val roles: List<RoleDto> = emptyList(),
+    val householdId: Int = 0,
+    val householdName: String = "",
+    val routerKind: String = "auto",
+    val routerUrl: String = "",
+    val routerLogin: String = "",
+    val routerPassword: String = "",
+    val accountName: String = "",
+    val accountLogin: String = "",
+    val accountPassword: String = "",
+    val tailscaleUrl: String = "",
+    val editUserId: Int? = null,
+    val editName: String = "",
+    val editLogin: String = "",
+    val editRole: String = "",
+    val editMac: String = "",
+    val editPassword: String = "",
+    val macs: Map<Int, String> = emptyMap(),
+    val personName: String = "",
+    val personLogin: String = "",
+    val personRole: String = "member",
+    val personPassword: String = "",
+    val roleTitle: String = "",
+    val roleCode: String = "",
+    val roleSeesFamily: Boolean = false,
 )
 
 class HubViewModel(
@@ -45,6 +100,9 @@ class HubViewModel(
     private val app: GorHomeHubApp,
 ) : ViewModel() {
 
+    private var watchJob: Job? = null
+    private val outbox = Outbox(app)
+
     var state by mutableStateOf(
         HubUiState(
             loggedIn = session.isLoggedIn,
@@ -52,13 +110,22 @@ class HubViewModel(
             remoteUrl = session.remoteUrl,
             routeLabel = session.routeLabel(),
             displayName = session.displayName,
+            userId = session.userId,
             role = session.role,
             canSeeFamily = session.canSeeFamily,
+            isAdmin = session.adminUser,
         ),
     )
         private set
 
     init {
+        if (outbox.list().isNotEmpty()) {
+            state = state.copy(
+                tasks = mergeTasks(emptyList()),
+                events = mergeEvents(emptyList()),
+                pendingCount = outbox.list().size,
+            )
+        }
         if (session.isLoggedIn) {
             refresh()
         }
@@ -82,6 +149,76 @@ class HubViewModel(
 
     fun onNewTitle(value: String) {
         state = state.copy(newTitle = value)
+    }
+
+    fun onTaskAssignee(id: Int?) {
+        state = state.copy(taskAssigneeId = id)
+    }
+
+    fun onTaskDue(value: String) {
+        state = state.copy(taskDue = value)
+    }
+
+    fun onTaskNote(value: String) {
+        state = state.copy(taskNote = value)
+    }
+
+    fun onTaskImportance(value: String) {
+        state = state.copy(taskImportance = value)
+    }
+
+    fun onTaskNeedsControl(value: Boolean) {
+        state = state.copy(taskNeedsControl = value)
+    }
+
+    fun onEventTitle(value: String) {
+        state = state.copy(eventTitle = value)
+    }
+
+    fun onEventDate(value: String) {
+        state = state.copy(eventDate = value)
+    }
+
+    fun onEventNote(value: String) {
+        state = state.copy(eventNote = value)
+    }
+
+    fun ensureCalendar() {
+        if (state.calYear != 0) return
+        val today = LocalDate.now()
+        state = state.copy(
+            calYear = today.year,
+            calMonth = today.monthValue,
+            pickedDay = today.toString(),
+            eventDate = today.toString(),
+        )
+    }
+
+    fun shiftMonth(delta: Int) {
+        ensureCalendar()
+        val next = YearMonth.of(state.calYear, state.calMonth).plusMonths(delta.toLong())
+        val today = LocalDate.now()
+        val picked = if (today.year == next.year && today.monthValue == next.monthValue) {
+            today
+        } else {
+            next.atDay(1)
+        }
+        state = state.copy(
+            calYear = next.year,
+            calMonth = next.monthValue,
+            pickedDay = picked.toString(),
+            eventDate = picked.toString(),
+        )
+    }
+
+    fun pickDay(iso: String) {
+        val day = LocalDate.parse(iso)
+        state = state.copy(
+            calYear = day.year,
+            calMonth = day.monthValue,
+            pickedDay = iso,
+            eventDate = iso,
+        )
     }
 
     fun openTab(tab: String) {
@@ -111,6 +248,7 @@ class HubViewModel(
                     loggedIn = true,
                     loading = false,
                     displayName = result.user.display_name,
+                    userId = result.user.id,
                     password = "",
                     routeLabel = session.routeLabel(),
                     role = result.user.role,
@@ -132,6 +270,8 @@ class HubViewModel(
     }
 
     fun signOut() {
+        stopWatch()
+        outbox.clear()
         PresenceWatchService.stop(app)
         session.clearSession()
         state = HubUiState(
@@ -139,6 +279,49 @@ class HubViewModel(
             remoteUrl = session.remoteUrl,
             tab = "tasks",
         )
+    }
+
+    fun startWatch() {
+        if (!session.isLoggedIn) return
+        if (watchJob?.isActive == true) return
+        watchJob = viewModelScope.launch {
+            while (isActive) {
+                probeHub()
+                delay(5_000)
+            }
+        }
+    }
+
+    fun stopWatch() {
+        watchJob?.cancel()
+        watchJob = null
+    }
+
+    private suspend fun probeHub() {
+        val online = withContext(Dispatchers.IO) {
+            runCatching { api.ping() }.isSuccess
+        }
+        markHub(online)
+        if (!online) {
+            if (!state.hubSleeping) {
+                state = state.copy(hubSleeping = true, loading = false)
+            }
+            return
+        }
+        val hadPending = outbox.list().isNotEmpty()
+        if (hadPending) {
+            withContext(Dispatchers.IO) { outbox.flush(api) }
+        }
+        val stillPending = outbox.list().isNotEmpty()
+        if (stillPending) {
+            state = state.copy(hubSleeping = true, loading = false, pendingCount = outbox.list().size)
+            publishOutbox()
+            return
+        }
+        if (state.hubSleeping || hadPending) {
+            state = state.copy(hubSleeping = false, error = null, pendingCount = 0)
+            refresh()
+        }
     }
 
     fun refresh() {
@@ -150,20 +333,59 @@ class HubViewModel(
                     val users = api.users()
                     val events = runCatching { api.events() }.getOrDefault(emptyList())
                     val presence = runCatching { api.presence() }.getOrNull()
-                    RefreshPack(tasks, users, events, presence)
+                    val roles = runCatching { api.roles() }.getOrDefault(emptyList())
+                    val home = runCatching { api.households() }.getOrDefault(emptyList()).firstOrNull()
+                    val mine = roles.find { it.code == session.role }
+                    val admin = mine?.admin == true || session.role == "admin"
+                    val seeFamily = mine?.admin == true || mine?.see_family == true ||
+                        (mine == null && session.canSeeFamily)
+                    val router = if (admin) runCatching { api.router() }.getOrNull() else null
+                    val status = runCatching { api.ping() }.getOrNull()
+                    RefreshPack(
+                        tasks,
+                        users,
+                        events,
+                        presence,
+                        roles,
+                        home?.id ?: 0,
+                        home?.name ?: "",
+                        admin,
+                        seeFamily,
+                        router,
+                        status?.tailscale_url.orEmpty(),
+                    )
                 }
             }.onSuccess { pack ->
                 markHub(online = true)
+                TaskPoller.consider(app, pack.tasks)
+                session.adminUser = pack.isAdmin
+                session.familyAllowed = pack.canSeeFamily
+                val me = pack.users.find { it.id == session.userId }
                 state = state.copy(
                     loading = false,
                     hubSleeping = false,
-                    tasks = pack.tasks,
+                    tasks = mergeTasks(pack.tasks),
                     users = pack.users,
-                    events = pack.events,
+                    events = mergeEvents(pack.events),
                     presence = pack.presence,
+                    roles = pack.roles,
+                    householdId = pack.householdId,
+                    householdName = pack.householdName,
+                    isAdmin = pack.isAdmin,
+                    canSeeFamily = pack.canSeeFamily,
+                    routerKind = pack.router?.kind ?: state.routerKind,
+                    routerUrl = pack.router?.url ?: state.routerUrl,
+                    routerLogin = pack.router?.login ?: state.routerLogin,
+                    userId = session.userId,
+                    accountName = me?.display_name ?: state.accountName,
+                    accountLogin = me?.login ?: state.accountLogin,
+                    tailscaleUrl = pack.tailscaleUrl,
+                    macs = pack.users.associate { it.id to it.wifi_mac.orEmpty() },
                     routeLabel = session.routeLabel(),
+                    pendingCount = outbox.list().size,
                     error = null,
                 )
+                checkUpdate()
             }.onFailure { err ->
                 val sleeping = err is HubOfflineException
                 markHub(online = !sleeping)
@@ -176,20 +398,63 @@ class HubViewModel(
         }
     }
 
-    fun toggle(task: TaskDto) {
-        val next = if (task.status == "open") "done" else "open"
+    fun markDone(task: TaskDto) {
+        changeStatus(task, "done", Outbox.TASK_DONE, openOnly = true)
+    }
+
+    fun markReview(task: TaskDto) {
+        changeStatus(task, "review", Outbox.TASK_REVIEW, openOnly = true)
+    }
+
+    fun archiveTask(task: TaskDto) {
+        changeStatus(task, "done", Outbox.TASK_DONE, openOnly = false)
+    }
+
+    fun remind(task: TaskDto) {
+        if (task.archived || task.status != "open" || task.assignee_id == null) return
+        if (task.id < 0) {
+            outbox.add(OutboxEntry(localId = outbox.nextId(), kind = Outbox.TASK_REMIND, taskLocalId = -task.id))
+            publishOutbox(sleeping = state.hubSleeping)
+            return
+        }
         viewModelScope.launch {
             runCatching {
-                withContext(Dispatchers.IO) { api.setStatus(task.id, next) }
+                withContext(Dispatchers.IO) { api.remind(task.id) }
+            }.onFailure { err ->
+                if (isOffline(err)) {
+                    outbox.add(OutboxEntry(localId = outbox.nextId(), kind = Outbox.TASK_REMIND, taskId = task.id))
+                    rememberOffline()
+                } else {
+                    state = state.copy(error = human(err))
+                }
+            }
+        }
+    }
+
+    private fun changeStatus(task: TaskDto, status: String, kind: String, openOnly: Boolean) {
+        if (task.archived) return
+        if (openOnly && task.status != "open") return
+        if (task.id < 0) {
+            outbox.add(OutboxEntry(localId = outbox.nextId(), kind = kind, taskLocalId = -task.id))
+            publishOutbox(sleeping = state.hubSleeping)
+            return
+        }
+        viewModelScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) { api.setStatus(task.id, status) }
             }.onSuccess { updated ->
                 state = state.copy(
-                    tasks = state.tasks.map { if (it.id == updated.id) updated else it },
+                    tasks = mergeTasks(state.tasks.filter { it.id > 0 }.map { if (it.id == updated.id) updated else it }),
                     routeLabel = session.routeLabel(),
+                    pendingCount = outbox.list().size,
                 )
             }.onFailure { err ->
-                val sleeping = err is HubOfflineException
-                markHub(online = !sleeping)
-                state = state.copy(error = human(err), hubSleeping = sleeping)
+                if (isOffline(err)) {
+                    outbox.add(OutboxEntry(localId = outbox.nextId(), kind = kind, taskId = task.id))
+                    rememberOffline()
+                } else {
+                    state = state.copy(error = human(err))
+                }
             }
         }
     }
@@ -197,25 +462,398 @@ class HubViewModel(
     fun addTask() {
         val title = state.newTitle.trim()
         if (title.isEmpty()) {
-            state = state.copy(error = "Напишите, что нужно сделать")
+            state = state.copy(error = "Нужно название")
+            return
+        }
+        val note = state.taskNote.trim().ifBlank { null }
+        val assignee = state.taskAssigneeId
+        val due = state.taskDue.trim().ifBlank { null }?.let { "${it}T00:00:00" }
+        val importance = state.taskImportance
+        val needsControl = state.taskNeedsControl
+        viewModelScope.launch {
+            state = state.copy(loading = true, error = null)
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    api.createTask(title, note, assignee, due, importance, needsControl)
+                }
+            }.onSuccess { created ->
+                session.rememberTasks(listOf(created.id))
+                state = state.copy(
+                    loading = false,
+                    newTitle = "",
+                    taskNote = "",
+                    taskDue = "",
+                    taskAssigneeId = null,
+                    taskImportance = "normal",
+                    taskNeedsControl = false,
+                    tasks = sortTasks(listOf(created) + state.tasks),
+                    routeLabel = session.routeLabel(),
+                )
+            }.onFailure { err ->
+                if (isOffline(err)) {
+                    val localId = outbox.nextId()
+                    outbox.add(
+                        OutboxEntry(
+                            localId = localId,
+                            kind = Outbox.TASK_CREATE,
+                            title = title,
+                            description = note,
+                            assigneeId = assignee,
+                            dueAt = due,
+                            importance = importance,
+                            needsControl = needsControl,
+                        ),
+                    )
+                    state = state.copy(
+                        newTitle = "",
+                        taskNote = "",
+                        taskDue = "",
+                        taskAssigneeId = null,
+                        taskImportance = "normal",
+                        taskNeedsControl = false,
+                        loading = false,
+                    )
+                    rememberOffline()
+                } else {
+                    state = state.copy(loading = false, error = human(err))
+                }
+            }
+        }
+    }
+
+    fun addEvent() {
+        val title = state.eventTitle.trim()
+        val date = state.eventDate.ifBlank { state.pickedDay }
+        if (title.isEmpty()) {
+            state = state.copy(error = "Нужно название")
+            return
+        }
+        if (date.isBlank()) {
+            state = state.copy(error = "Нужна дата")
+            return
+        }
+        val notes = state.eventNote.trim().ifBlank { null }
+        viewModelScope.launch {
+            state = state.copy(loading = true, error = null)
+            runCatching {
+                withContext(Dispatchers.IO) { api.createEvent(title, date, notes) }
+            }.onSuccess { created ->
+                pickDay(date)
+                state = state.copy(
+                    loading = false,
+                    eventTitle = "",
+                    eventNote = "",
+                    events = (state.events.filter { it.id != created.id } + created)
+                        .sortedWith(compareBy({ it.start_date }, { it.id })),
+                    routeLabel = session.routeLabel(),
+                )
+            }.onFailure { err ->
+                if (isOffline(err)) {
+                    val localId = outbox.nextId()
+                    outbox.add(
+                        OutboxEntry(
+                            localId = localId,
+                            kind = Outbox.EVENT_CREATE,
+                            title = title,
+                            startDate = date,
+                            notes = notes,
+                        ),
+                    )
+                    pickDay(date)
+                    state = state.copy(eventTitle = "", eventNote = "", loading = false)
+                    rememberOffline()
+                } else {
+                    state = state.copy(loading = false, error = human(err))
+                }
+            }
+        }
+    }
+
+    fun deleteEvent(eventId: Int) {
+        if (eventId < 0) {
+            val localId = -eventId
+            outbox.list().filter {
+                (it.kind == Outbox.EVENT_CREATE && it.localId == localId) ||
+                    (it.kind == Outbox.EVENT_DELETE && it.eventLocalId == localId)
+            }.forEach { outbox.remove(it.localId) }
+            publishOutbox(sleeping = state.hubSleeping)
+            return
+        }
+        viewModelScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) { api.deleteEvent(eventId) }
+            }.onSuccess {
+                state = state.copy(
+                    events = mergeEvents(state.events.filter { it.id > 0 && it.id != eventId }),
+                    pendingCount = outbox.list().size,
+                    routeLabel = session.routeLabel(),
+                )
+            }.onFailure { err ->
+                if (isOffline(err)) {
+                    outbox.add(OutboxEntry(localId = outbox.nextId(), kind = Outbox.EVENT_DELETE, eventId = eventId))
+                    rememberOffline()
+                } else {
+                    state = state.copy(error = human(err))
+                }
+            }
+        }
+    }
+
+    private fun rememberOffline() {
+        markHub(online = false)
+        publishOutbox(sleeping = true)
+    }
+
+    private fun publishOutbox(sleeping: Boolean = state.hubSleeping) {
+        state = state.copy(
+            hubSleeping = sleeping,
+            loading = false,
+            error = null,
+            tasks = mergeTasks(state.tasks.filter { it.id > 0 }),
+            events = mergeEvents(state.events.filter { it.id > 0 }),
+            pendingCount = outbox.list().size,
+        )
+    }
+
+    private fun mergeTasks(remote: List<TaskDto>): List<TaskDto> {
+        val done = outbox.pendingServerTaskDones()
+        val review = outbox.pendingServerTaskReviews()
+        val adjusted = remote.map {
+            when {
+                it.id in done -> it.copy(status = "done", archived = true)
+                it.id in review -> it.copy(status = "review", archived = false)
+                else -> it
+            }
+        }
+        return sortTasks(outbox.pendingTasks() + adjusted)
+    }
+
+    private fun sortTasks(tasks: List<TaskDto>): List<TaskDto> {
+        return tasks.sortedWith(
+            compareBy<TaskDto> { importanceRank(it.importance) }.thenBy { if (it.id < 0) it.id else -it.id },
+        )
+    }
+
+    private fun importanceRank(value: String): Int = when (value) {
+        "high" -> 0
+        "low" -> 2
+        else -> 1
+    }
+
+    private fun mergeEvents(remote: List<EventDto>): List<EventDto> {
+        val hidden = outbox.pendingServerEventDeletes()
+        return (outbox.pendingEvents() + remote.filter { it.id !in hidden })
+            .sortedWith(compareBy({ it.start_date }, { it.id }))
+    }
+
+    private fun isOffline(err: Throwable): Boolean {
+        if (err is ApiException) return false
+        if (err is HubOfflineException || err is java.io.IOException) return true
+        val text = err.message.orEmpty()
+        return text.contains("Failed to connect", ignoreCase = true) ||
+            text.contains("timeout", ignoreCase = true)
+    }
+
+    fun onHouseholdName(value: String) { state = state.copy(householdName = value) }
+    fun onMac(userId: Int, value: String) { state = state.copy(macs = state.macs + (userId to value)) }
+    fun onPersonName(value: String) { state = state.copy(personName = value) }
+    fun onPersonLogin(value: String) { state = state.copy(personLogin = value) }
+    fun onPersonRole(value: String) { state = state.copy(personRole = value) }
+    fun onPersonPassword(value: String) { state = state.copy(personPassword = value) }
+    fun onRoleTitle(value: String) { state = state.copy(roleTitle = value) }
+    fun onRoleCode(value: String) { state = state.copy(roleCode = value) }
+    fun onRoleSeesFamily(value: Boolean) { state = state.copy(roleSeesFamily = value) }
+    fun onAccountName(value: String) { state = state.copy(accountName = value) }
+    fun onAccountLogin(value: String) { state = state.copy(accountLogin = value) }
+    fun onAccountPassword(value: String) { state = state.copy(accountPassword = value) }
+    fun onRouterKind(value: String) { state = state.copy(routerKind = value) }
+    fun onRouterUrl(value: String) { state = state.copy(routerUrl = value) }
+    fun onRouterLogin(value: String) { state = state.copy(routerLogin = value) }
+    fun onRouterPassword(value: String) { state = state.copy(routerPassword = value) }
+    fun onEditName(value: String) { state = state.copy(editName = value) }
+    fun onEditLogin(value: String) { state = state.copy(editLogin = value) }
+    fun onEditRole(value: String) { state = state.copy(editRole = value) }
+    fun onEditMac(value: String) { state = state.copy(editMac = value) }
+    fun onEditPassword(value: String) { state = state.copy(editPassword = value) }
+
+    fun beginEdit(user: UserDto) {
+        state = state.copy(
+            editUserId = user.id,
+            editName = user.display_name,
+            editLogin = user.login,
+            editRole = user.role,
+            editMac = user.wifi_mac.orEmpty(),
+            editPassword = "",
+            error = null,
+        )
+    }
+
+    fun cancelEdit() {
+        state = state.copy(editUserId = null, editPassword = "")
+    }
+
+    fun saveHousehold() {
+        val name = state.householdName.trim()
+        val id = state.householdId
+        if (name.isEmpty() || id == 0) {
+            state = state.copy(error = "Нужно название семьи")
+            return
+        }
+        launchAdmin { api.renameHousehold(id, name) }
+    }
+
+    fun saveMacs() {
+        val items = state.users.map { MacWrite(it.id, state.macs[it.id].orEmpty()) }
+        launchAdmin { api.saveMacs(items) }
+    }
+
+    fun addPerson() {
+        val name = state.personName.trim()
+        val login = state.personLogin.trim()
+        val password = state.personPassword
+        if (name.isEmpty() || login.length < 2) {
+            state = state.copy(error = "Нужны имя и логин")
+            return
+        }
+        if (password.length < 4) {
+            state = state.copy(error = "Пароль — минимум 4 символа")
+            return
+        }
+        val role = state.personRole.ifBlank { "member" }
+        launchAdmin(after = {
+            state = state.copy(personName = "", personLogin = "", personPassword = "", personRole = "member")
+        }) { api.createUser(name, login, role, password) }
+    }
+
+    fun addRole() {
+        val title = state.roleTitle.trim()
+        val code = state.roleCode.trim()
+        if (title.isEmpty() || code.isEmpty()) {
+            state = state.copy(error = "Нужны название и код роли")
+            return
+        }
+        val sees = state.roleSeesFamily
+        launchAdmin(after = {
+            state = state.copy(roleTitle = "", roleCode = "", roleSeesFamily = false)
+        }) { api.createRole(code, title, sees) }
+    }
+
+    fun deleteRole(code: String) {
+        launchAdmin { api.deleteRole(code) }
+    }
+
+    fun saveEditedUser() {
+        val id = state.editUserId ?: return
+        val name = state.editName.trim()
+        val login = state.editLogin.trim()
+        val role = state.editRole
+        val password = state.editPassword
+        val mac = state.editMac
+        launchAdmin(after = {
+            state = state.copy(editUserId = null, editPassword = "")
+        }) { api.updateUser(id, name, login, role, password, mac) }
+    }
+
+    fun deleteEditedUser() {
+        val id = state.editUserId ?: return
+        launchAdmin(after = {
+            state = state.copy(editUserId = null)
+        }) { api.deleteUser(id) }
+    }
+
+    fun saveAccount() {
+        val name = state.accountName.trim()
+        val login = state.accountLogin.trim()
+        if (name.isEmpty() || login.length < 2) {
+            state = state.copy(error = "Нужны имя и логин")
+            return
+        }
+        if (state.accountPassword.isNotEmpty() && state.accountPassword.length < 4) {
+            state = state.copy(error = "Пароль — минимум 4 символа или пусто")
             return
         }
         viewModelScope.launch {
             state = state.copy(loading = true, error = null)
             runCatching {
-                withContext(Dispatchers.IO) { api.createTask(title, session.userId.takeIf { it > 0 }) }
-            }.onSuccess { created ->
+                withContext(Dispatchers.IO) {
+                    api.updateAccount(name, login, state.accountPassword)
+                }
+            }.onSuccess { user ->
+                session.displayName = user.display_name
                 state = state.copy(
                     loading = false,
-                    newTitle = "",
-                    tasks = listOf(created) + state.tasks,
-                    routeLabel = session.routeLabel(),
+                    displayName = user.display_name,
+                    accountName = user.display_name,
+                    accountLogin = user.login,
+                    accountPassword = "",
+                    settingsSaved = true,
                 )
+                refresh()
             }.onFailure { err ->
-                val sleeping = err is HubOfflineException
-                markHub(online = !sleeping)
-                state = state.copy(loading = false, error = human(err), hubSleeping = sleeping)
+                fail(err)
             }
+        }
+    }
+
+    fun saveRouter() {
+        val kind = state.routerKind
+        val url = state.routerUrl.trim()
+        val login = state.routerLogin.trim()
+        val password = state.routerPassword
+        launchAdmin(after = {
+            state = state.copy(routerPassword = "")
+        }) { api.saveRouter(kind, url, login, password) }
+    }
+
+    private fun launchAdmin(after: () -> Unit = {}, block: suspend () -> Any?) {
+        viewModelScope.launch {
+            state = state.copy(loading = true, error = null, settingsSaved = false)
+            runCatching { withContext(Dispatchers.IO) { block() } }
+                .onSuccess {
+                    after()
+                    state = state.copy(loading = false, settingsSaved = true)
+                    refresh()
+                }
+                .onFailure { fail(it) }
+        }
+    }
+
+    private fun fail(err: Throwable) {
+        val sleeping = isOffline(err)
+        if (sleeping) markHub(online = false)
+        state = state.copy(loading = false, hubSleeping = sleeping || state.hubSleeping, error = human(err))
+    }
+
+    fun downloadUpdate() {
+        if (state.updateBusy) return
+        if (!AppInstaller.canInstall(app)) {
+            AppInstaller.openInstallSettings(app)
+            state = state.copy(error = "Разреши установку для GorHomeHub и нажми «Обновить» ещё раз")
+            return
+        }
+        viewModelScope.launch {
+            state = state.copy(updateBusy = true, error = null)
+            val file = File(app.cacheDir, "updates/gorhomehub.apk")
+            runCatching {
+                withContext(Dispatchers.IO) { api.downloadApk(file) }
+            }.onSuccess {
+                state = state.copy(updateBusy = false)
+                AppInstaller.install(app, file)
+            }.onFailure { err ->
+                state = state.copy(updateBusy = false, error = human(err))
+            }
+        }
+    }
+
+    private fun checkUpdate() {
+        viewModelScope.launch {
+            val remote = runCatching {
+                withContext(Dispatchers.IO) { api.appVersion() }
+            }.getOrNull() ?: return@launch
+            state = state.copy(
+                updateName = remote.version_name,
+                updateAvailable = remote.version_code > BuildConfig.VERSION_CODE,
+            )
         }
     }
 

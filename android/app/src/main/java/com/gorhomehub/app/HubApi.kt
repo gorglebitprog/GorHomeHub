@@ -8,8 +8,76 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+
+@Serializable
+data class RoleDto(
+    val code: String,
+    val title: String,
+    val admin: Boolean = false,
+    val see_family: Boolean = false,
+    val system: Boolean = false,
+)
+
+@Serializable
+data class HouseholdDto(
+    val id: Int,
+    val name: String,
+)
+
+@Serializable
+data class RouterDto(
+    val kind: String = "auto",
+    val url: String = "",
+    val login: String = "",
+)
+
+@Serializable
+data class RouterWrite(
+    val kind: String,
+    val url: String,
+    val login: String,
+    val password: String,
+)
+
+@Serializable
+data class NameWrite(val name: String)
+
+@Serializable
+data class MacWrite(val user_id: Int, val wifi_mac: String)
+
+@Serializable
+data class UserCreateBody(
+    val login: String,
+    val display_name: String,
+    val role: String,
+    val password: String,
+)
+
+@Serializable
+data class UserWrite(
+    val display_name: String,
+    val login: String,
+    val role: String,
+    val password: String = "",
+    val wifi_mac: String = "",
+)
+
+@Serializable
+data class AccountWrite(
+    val display_name: String,
+    val login: String,
+    val password: String = "",
+)
+
+@Serializable
+data class RoleWrite(
+    val code: String,
+    val title: String,
+    val see_family: Boolean = false,
+)
 
 @Serializable
 data class UserDto(
@@ -41,7 +109,12 @@ data class TaskDto(
     val title: String,
     val description: String? = null,
     val assignee_id: Int? = null,
+    val created_by_id: Int? = null,
+    val created_by_name: String? = null,
     val status: String,
+    val importance: String = "normal",
+    val needs_control: Boolean = false,
+    val archived: Boolean = false,
     val due_at: String? = null,
     val created_at: String = "",
     val updated_at: String = "",
@@ -50,12 +123,53 @@ data class TaskDto(
 @Serializable
 data class TaskCreateBody(
     val title: String,
+    val description: String? = null,
     val assignee_id: Int? = null,
+    val due_at: String? = null,
+    val importance: String = "normal",
+    val needs_control: Boolean = false,
+)
+
+@Serializable
+data class EventCreateBody(
+    val title: String,
+    val start_date: String,
+    val notes: String? = null,
 )
 
 @Serializable
 data class TaskStatusBody(
     val status: String,
+)
+
+@Serializable
+data class ReminderDto(
+    val id: Int,
+    val task_id: Int,
+    val assignee_id: Int,
+    val title: String = "",
+    val from_name: String = "",
+)
+
+@Serializable
+data class RemindersDto(
+    val items: List<ReminderDto> = emptyList(),
+    val last_id: Int = 0,
+)
+
+@Serializable
+data class NoticeDto(
+    val id: Int,
+    val task_id: Int,
+    val title: String = "",
+    val from_name: String = "",
+    val kind: String = "done",
+)
+
+@Serializable
+data class NoticesDto(
+    val items: List<NoticeDto> = emptyList(),
+    val last_id: Int = 0,
 )
 
 @Serializable
@@ -120,6 +234,13 @@ data class ArrivalsDto(
 )
 
 @Serializable
+data class AppVersionDto(
+    val version_code: Int = 0,
+    val version_name: String = "",
+    val size: Long = 0,
+)
+
+@Serializable
 data class StatusDto(
     val status: String = "ok",
     val tailscale_ipv4: String? = null,
@@ -152,6 +273,73 @@ class HubApi(private val session: SessionStore) {
         return parse { authGet(it, "/users") }
     }
 
+    fun roles(): List<RoleDto> {
+        return parse { authGet(it, "/roles") }
+    }
+
+    fun households(): List<HouseholdDto> {
+        return parse { authGet(it, "/households") }
+    }
+
+    fun router(): RouterDto {
+        return parse { authGet(it, "/setup/router") }
+    }
+
+    fun saveRouter(kind: String, url: String, login: String, password: String): RouterDto {
+        val body = json.encodeToString(RouterWrite(kind, url, login, password))
+        return parse { base -> request(base, "/setup/router", body.toRequestBody(media), "PUT") }
+    }
+
+    fun renameHousehold(id: Int, name: String): HouseholdDto {
+        val body = json.encodeToString(NameWrite(name))
+        return parse { base -> request(base, "/households/$id", body.toRequestBody(media), "PATCH") }
+    }
+
+    fun saveMacs(items: List<MacWrite>) {
+        val body = json.encodeToString(items)
+        parse<StatusDto> { base -> request(base, "/users/macs", body.toRequestBody(media), "POST") }
+    }
+
+    fun createUser(displayName: String, login: String, role: String, password: String): UserDto {
+        val body = json.encodeToString(UserCreateBody(login, displayName, role, password))
+        return parse { base -> request(base, "/users", body.toRequestBody(media), "POST") }
+    }
+
+    fun updateUser(id: Int, displayName: String, login: String, role: String, password: String, mac: String): UserDto {
+        val body = json.encodeToString(UserWrite(displayName, login, role, password, mac))
+        return parse { base -> request(base, "/users/$id", body.toRequestBody(media), "PATCH") }
+    }
+
+    fun deleteUser(id: Int) {
+        parse<StatusDto> { base ->
+            Request.Builder()
+                .url("$base/users/$id")
+                .delete()
+                .header("Authorization", "Bearer ${session.token}")
+                .build()
+        }
+    }
+
+    fun updateAccount(displayName: String, login: String, password: String): UserDto {
+        val body = json.encodeToString(AccountWrite(displayName, login, password))
+        return parse { base -> request(base, "/auth/me", body.toRequestBody(media), "PATCH") }
+    }
+
+    fun createRole(code: String, title: String, seeFamily: Boolean): RoleDto {
+        val body = json.encodeToString(RoleWrite(code, title, seeFamily))
+        return parse { base -> request(base, "/roles", body.toRequestBody(media), "POST") }
+    }
+
+    fun deleteRole(code: String) {
+        parse<StatusDto> { base ->
+            Request.Builder()
+                .url("$base/roles/$code")
+                .delete()
+                .header("Authorization", "Bearer ${session.token}")
+                .build()
+        }
+    }
+
     fun events(): List<EventDto> {
         return parse { authGet(it, "/events") }
     }
@@ -162,6 +350,39 @@ class HubApi(private val session: SessionStore) {
 
     fun arrivals(afterId: Int): ArrivalsDto {
         return parse { authGet(it, "/presence/arrivals?after_id=$afterId") }
+    }
+
+    fun reminders(afterId: Int): RemindersDto {
+        return parse { authGet(it, "/tasks/reminders?after_id=$afterId") }
+    }
+
+    fun notices(afterId: Int): NoticesDto {
+        return parse { authGet(it, "/tasks/notices?after_id=$afterId") }
+    }
+
+    fun remind(taskId: Int) {
+        parse<StatusDto> { base ->
+            request(base, "/tasks/$taskId/remind", "".toRequestBody(media), "POST")
+        }
+    }
+
+    fun appVersion(): AppVersionDto {
+        return parse { authGet(it, "/app/version") }
+    }
+
+    fun downloadApk(dest: File) {
+        val base = session.lastBaseUrl.ifBlank {
+            session.candidateUrls().firstOrNull() ?: throw HubOfflineException()
+        }
+        val slow = http.newBuilder().readTimeout(3, TimeUnit.MINUTES).build()
+        slow.newCall(authGet(base, "/app/gorhomehub.apk")).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw ApiException("Не удалось скачать сборку (${response.code})")
+            }
+            val body = response.body ?: throw ApiException("Пустой файл сборки")
+            dest.parentFile?.mkdirs()
+            dest.outputStream().use { out -> body.byteStream().copyTo(out) }
+        }
     }
 
     fun ping(): StatusDto {
@@ -177,10 +398,36 @@ class HubApi(private val session: SessionStore) {
         }
     }
 
-    fun createTask(title: String, assigneeId: Int?): TaskDto {
-        val body = json.encodeToString(TaskCreateBody(title, assigneeId))
+    fun createTask(
+        title: String,
+        description: String?,
+        assigneeId: Int?,
+        dueAt: String?,
+        importance: String = "normal",
+        needsControl: Boolean = false,
+    ): TaskDto {
+        val body = json.encodeToString(
+            TaskCreateBody(title, description, assigneeId, dueAt, importance, needsControl),
+        )
         return parse { base ->
             request(base, "/tasks", body.toRequestBody(media), "POST")
+        }
+    }
+
+    fun createEvent(title: String, startDate: String, notes: String?): EventDto {
+        val body = json.encodeToString(EventCreateBody(title, startDate, notes))
+        return parse { base ->
+            request(base, "/events", body.toRequestBody(media), "POST")
+        }
+    }
+
+    fun deleteEvent(eventId: Int) {
+        parse<StatusDto> { base ->
+            Request.Builder()
+                .url("$base/events/$eventId")
+                .delete()
+                .header("Authorization", "Bearer ${session.token}")
+                .build()
         }
     }
 

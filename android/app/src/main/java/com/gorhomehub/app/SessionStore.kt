@@ -51,13 +51,68 @@ class SessionStore(context: Context) {
             prefs.edit().putString("role", value).apply()
         }
 
+    var adminUser: Boolean
+        get() = if (prefs.contains("adminUser")) {
+            prefs.getBoolean("adminUser", false)
+        } else {
+            role == "admin"
+        }
+        set(value) {
+            prefs.edit().putBoolean("adminUser", value).apply()
+        }
+
+    var familyAllowed: Boolean
+        get() = if (prefs.contains("familyAllowed")) {
+            prefs.getBoolean("familyAllowed", false)
+        } else {
+            role == "admin" || role == "parent"
+        }
+        set(value) {
+            prefs.edit().putBoolean("familyAllowed", value).apply()
+        }
+
     val canSeeFamily: Boolean
-        get() = role == "admin" || role == "parent"
+        get() = familyAllowed
+
+    fun tasksSeeded(): Boolean = prefs.getBoolean(seedKey(), false)
+
+    fun seenTaskIds(): Set<Int> {
+        return prefs.getStringSet(seenKey(), emptySet())
+            .orEmpty()
+            .mapNotNull { it.toIntOrNull() }
+            .toSet()
+    }
+
+    fun rememberTasks(ids: Collection<Int>) {
+        if (userId == 0) return
+        val merged = seenTaskIds().map { it.toString() }.toMutableSet()
+        ids.forEach { merged.add(it.toString()) }
+        prefs.edit()
+            .putStringSet(seenKey(), merged)
+            .putBoolean(seedKey(), true)
+            .commit()
+    }
+
+    private fun seenKey() = "seenTaskIds:$userId"
+
+    private fun seedKey() = "tasksSeeded:$userId"
 
     var lastArrivalId: Int
         get() = prefs.getInt("lastArrivalId", 0)
         set(value) {
             prefs.edit().putInt("lastArrivalId", value).apply()
+        }
+
+    var lastReminderId: Int
+        get() = prefs.getInt("lastReminderId:$userId", 0)
+        set(value) {
+            prefs.edit().putInt("lastReminderId:$userId", value).apply()
+        }
+
+    var lastNoticeId: Int
+        get() = prefs.getInt("lastNoticeId:$userId", 0)
+        set(value) {
+            prefs.edit().putInt("lastNoticeId:$userId", value).apply()
         }
 
     val isLoggedIn: Boolean
@@ -84,6 +139,8 @@ class SessionStore(context: Context) {
             .remove("displayName")
             .remove("userId")
             .remove("role")
+            .remove("adminUser")
+            .remove("familyAllowed")
             .remove("lastArrivalId")
             .apply()
     }

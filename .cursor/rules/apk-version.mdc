@@ -1,0 +1,15 @@
+---
+description: Bump and publish the Android version whenever an APK is built
+alwaysApply: true
+---
+
+# APK version
+
+Every time you build the Android APK (`assembleDebug`, `scripts\build-apk.bat`, or any other Gradle APK task):
+
+1. Before the build, increment `android/version.properties`: `VERSION_CODE` by 1 and set `VERSION_NAME` to `0.<VERSION_CODE>.0`.
+2. After a successful build, publish that exact version for phones:
+   - copy `android/app/build/outputs/apk/debug/app-debug.apk` to `server/data/app/gorhomehub.apk`
+   - write `server/data/app/version.txt` as `version_code=<VERSION_CODE>` and `version_name=<VERSION_NAME>`
+
+Do not leave a new APK only in the Gradle output folder. The phone learns about updates from `version.txt` on the hub.

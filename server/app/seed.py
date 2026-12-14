@@ -8,6 +8,7 @@ def seed_roles(db: Session) -> None:
         ("admin", "Админ", True, True, True),
         ("parent", "Родитель", False, True, True),
         ("member", "Член семьи", False, False, True),
+        ("child", "Ребенок", False, False, True),
     ]
     changed = False
     for code, title, admin, see_family, system in defaults:
@@ -22,6 +23,17 @@ def seed_roles(db: Session) -> None:
                     system=system,
                 )
             )
+            changed = True
+        elif code == "child" and (
+            row.title != title
+            or row.admin != admin
+            or row.see_family != see_family
+            or not row.system
+        ):
+            row.title = title
+            row.admin = admin
+            row.see_family = see_family
+            row.system = system
             changed = True
     if changed:
         db.commit()

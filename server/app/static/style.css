@@ -150,6 +150,8 @@ h2 {
 
 .pill.home { background: #dce8d4; color: #2a4a1c; }
 .pill.away { color: var(--muted); }
+.pill.high { background: #f3d7cc; color: var(--accent); border-color: #e2b39f; }
+.pill.low { color: var(--muted); }
 
 .check {
   flex-direction: row;

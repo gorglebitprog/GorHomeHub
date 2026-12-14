@@ -1,10 +1,36 @@
-# Silent install: Python 3.12+ and server packages into server\.venv
-# From repo root: powershell -ExecutionPolicy Bypass -File .\install-server.ps1
+# Python 3.12+ and server packages into server\.venv
+# Double-click scripts\install-server.bat (Windows does not run .ps1 by double-click).
+# Or: powershell -ExecutionPolicy Bypass -File .\scripts\install-server.ps1
+
+param(
+    [switch]$NoPause
+)
 
 $ErrorActionPreference = "Stop"
-$Root = $PSScriptRoot
+# winget writes progress to stderr; do not turn that into a terminating error.
+$PSNativeCommandUseErrorActionPreference = $false
+$Root = Split-Path -Parent $PSScriptRoot
 $Req = Join-Path $Root "server\requirements.txt"
 $Venv = Join-Path $Root "server\.venv"
+
+function Wait-BeforeClose {
+    if ($NoPause) { return }
+    # install-server.bat keeps the window via cmd /k
+    if ($env:GH_STAY -eq "1") { return }
+    if ([Console]::IsInputRedirected) { return }
+    Write-Host ""
+    Write-Host "Press Enter to close..."
+    try { $null = Read-Host } catch {}
+}
+
+trap {
+    if ($script:InTrap) { break }
+    $script:InTrap = $true
+    Write-Host ""
+    Write-Host $_.Exception.Message -ForegroundColor Red
+    Wait-BeforeClose
+    exit 1
+}
 
 function Update-SessionPath {
     $machine = [Environment]::GetEnvironmentVariable("Path", "Machine")
@@ -12,8 +38,14 @@ function Update-SessionPath {
     $env:Path = "$machine;$user"
 }
 
+function Test-AppAlias([string]$Exe) {
+    return $Exe -match '\\Microsoft\\WindowsApps\\'
+}
+
 function Test-PythonOk([string]$Exe) {
     if (-not $Exe -or -not (Test-Path -LiteralPath $Exe)) { return $false }
+    # Store app-execution aliases print "Python was not found" and can open the Store.
+    if (Test-AppAlias $Exe) { return $false }
     try {
         & $Exe -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 12) else 1)" | Out-Null
         return ($LASTEXITCODE -eq 0)
@@ -36,7 +68,7 @@ function Get-Python {
     }
 
     $py = Get-Command py -ErrorAction SilentlyContinue
-    if ($py) {
+    if ($py -and -not (Test-AppAlias $py.Source)) {
         foreach ($ver in @("-3.14", "-3.13", "-3.12")) {
             try {
                 $resolved = & $py.Source $ver -c "import sys; print(sys.executable)" 2>$null
@@ -55,7 +87,8 @@ function Install-WingetPackage([string]$Id) {
     if (-not $winget) {
         throw "winget not found. Install Python 3.12+ from https://www.python.org/downloads/ then re-run."
     }
-    & winget install --id $Id -e --silent --disable-interactivity --accept-package-agreements --accept-source-agreements | Out-Host
+    # --source winget skips the Microsoft Store agreement prompt, which blocks a non-interactive window.
+    & $winget.Source install --id $Id -e --source winget --disable-interactivity --accept-package-agreements --accept-source-agreements
     $code = $LASTEXITCODE
     # 0 = installed, -1978335189 / -1978335135 = already installed
     if ($code -ne 0 -and $code -ne -1978335189 -and $code -ne -1978335135) {
@@ -89,9 +122,10 @@ if (-not (Test-Path -LiteralPath (Join-Path $Venv "Scripts\python.exe"))) {
 
 $venvPy = Join-Path $Venv "Scripts\python.exe"
 Write-Host "Installing server packages from requirements.txt..."
-& $venvPy -m pip install --upgrade --quiet pip
+& $venvPy -m pip install --upgrade pip
 if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed." }
-& $venvPy -m pip install --quiet -r $Req
+& $venvPy -m pip install -r $Req
 if ($LASTEXITCODE -ne 0) { throw "pip install -r requirements.txt failed." }
 
 Write-Host "Server libraries installed into $Venv"
+Wait-BeforeClose

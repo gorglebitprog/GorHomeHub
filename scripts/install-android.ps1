@@ -1,16 +1,39 @@
-# Silent install: JDK 17, Android SDK (API 36), Gradle wrapper + app libraries
-# From repo root: powershell -ExecutionPolicy Bypass -File .\install-android.ps1
+# JDK 17, Android SDK (API 36), Gradle wrapper + app libraries
+# Double-click scripts\install-android.bat (Windows does not run .ps1 by double-click).
+# Or: powershell -ExecutionPolicy Bypass -File .\scripts\install-android.ps1
 # Optional: -SkipBuild  (SDK/JDK only, skip Gradle download)
 
 param(
-    [switch]$SkipBuild
+    [switch]$SkipBuild,
+    [switch]$NoPause
 )
 
 $ErrorActionPreference = "Stop"
-$Root = $PSScriptRoot
+# winget and sdkmanager write progress to stderr; do not turn that into a terminating error.
+$PSNativeCommandUseErrorActionPreference = $false
+$Root = Split-Path -Parent $PSScriptRoot
 $AndroidDir = Join-Path $Root "android"
 $SdkRoot = Join-Path $env:LOCALAPPDATA "Android\Sdk"
 $CmdlineToolsZip = "https://dl.google.com/android/repository/commandlinetools-win-14742923_latest.zip"
+
+function Wait-BeforeClose {
+    if ($NoPause) { return }
+    # install-android.bat keeps the window via cmd /k
+    if ($env:GH_STAY -eq "1") { return }
+    if ([Console]::IsInputRedirected) { return }
+    Write-Host ""
+    Write-Host "Press Enter to close..."
+    try { $null = Read-Host } catch {}
+}
+
+trap {
+    if ($script:InTrap) { break }
+    $script:InTrap = $true
+    Write-Host ""
+    Write-Host $_.Exception.Message -ForegroundColor Red
+    Wait-BeforeClose
+    exit 1
+}
 
 function Update-SessionPath {
     $machine = [Environment]::GetEnvironmentVariable("Path", "Machine")
@@ -23,7 +46,8 @@ function Install-WingetPackage([string]$Id) {
     if (-not $winget) {
         throw "winget not found. Install JDK 17 manually, then re-run."
     }
-    & winget install --id $Id -e --silent --disable-interactivity --accept-package-agreements --accept-source-agreements | Out-Host
+    # --source winget skips the Microsoft Store agreement prompt, which blocks a non-interactive window.
+    & $winget.Source install --id $Id -e --source winget --disable-interactivity --accept-package-agreements --accept-source-agreements
     $code = $LASTEXITCODE
     if ($code -ne 0 -and $code -ne -1978335189 -and $code -ne -1978335135) {
         throw "winget install $Id failed (exit $code). Try an elevated PowerShell."
@@ -55,7 +79,7 @@ function Get-Jdk17Home {
 
 function Set-GradleJavaHome([string]$JavaHome) {
     $props = Join-Path $AndroidDir "gradle.properties"
-    $escaped = ($JavaHome -replace "\\", "\\")
+    $escaped = ($JavaHome -replace "\\", "/")
     $line = "org.gradle.java.home=$escaped"
     $content = @()
     if (Test-Path -LiteralPath $props) {
@@ -71,7 +95,9 @@ function Set-GradleJavaHome([string]$JavaHome) {
         }
     }
     if (-not $written) { $out += $line }
-    Set-Content -LiteralPath $props -Value $out -Encoding UTF8
+    # UTF-8 without BOM. A BOM hides the first line, so Gradle ignores org.gradle.jvmargs.
+    $utf8 = New-Object System.Text.UTF8Encoding $false
+    [System.IO.File]::WriteAllLines($props, @($out), $utf8)
 }
 
 function Set-UserEnv([string]$Name, [string]$Value) {
@@ -146,18 +172,18 @@ Write-Host "Installing Android SDK packages (API 36)..."
 & $sdkManager "--sdk_root=$SdkRoot" "--install" `
     "platform-tools" `
     "platforms;android-36" `
-    "build-tools;35.0.0" `
-    "cmdline-tools;latest" | Out-Host
+    "build-tools;35.0.0" | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "sdkmanager --install failed (exit $LASTEXITCODE)." }
 
 if (-not $SkipBuild) {
     Write-Host "Downloading Gradle 8.11.1 and Android app libraries..."
-    $gradlew = Join-Path $AndroidDir "gradlew.bat"
     Push-Location $AndroidDir
     try {
-        & $gradlew --no-daemon --quiet help
+        # cmd /c so gradlew.bat "exit /b" does not abort the parent install bat.
+        & cmd.exe /c "gradlew.bat --stop"
+        & cmd.exe /c "gradlew.bat --no-daemon help"
         if ($LASTEXITCODE -ne 0) { throw "gradlew help failed (exit $LASTEXITCODE)." }
-        & $gradlew --no-daemon --quiet assembleDebug
+        & cmd.exe /c "gradlew.bat --no-daemon assembleDebug"
         if ($LASTEXITCODE -ne 0) { throw "gradlew assembleDebug failed (exit $LASTEXITCODE)." }
     } finally {
         Pop-Location
@@ -166,3 +192,4 @@ if (-not $SkipBuild) {
 
 Write-Host "Android SDK: $SdkRoot"
 Write-Host "Android libraries installed."
+Wait-BeforeClose

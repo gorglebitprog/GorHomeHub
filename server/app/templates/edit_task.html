@@ -20,6 +20,19 @@
         {% endfor %}
       </select>
     </label>
+    <label>importance
+      <select name="importance">
+        {% for item in importances %}
+        <option value="{{ item.value }}" {% if item.value == row.importance %}selected{% endif %}>
+          {{ importance_labels[item.value] }}
+        </option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="check">
+      <input type="checkbox" name="needs_control" value="1" {% if row.needs_control %}checked{% endif %}>
+      Контролировать
+    </label>
     <label>status
       <select name="status">
         {% for item in statuses %}
@@ -38,8 +51,8 @@
     </div>
   </form>
   <form method="post" action="/web/tasks/{{ row.id }}/delete" class="danger"
-        onsubmit="return confirm('Удалить task #{{ row.id }}?');">
-    <button type="submit" class="ghost">Удалить</button>
+        onsubmit="return confirm('Убрать task #{{ row.id }} в архив?');">
+    <button type="submit" class="ghost">В архив</button>
   </form>
 </section>
 {% endblock %}

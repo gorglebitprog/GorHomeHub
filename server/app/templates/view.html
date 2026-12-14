@@ -38,8 +38,8 @@
             <div class="actions">
               <a href="/edit/tasks/{{ row.id }}">Изменить</a>
               <form method="post" action="/web/tasks/{{ row.id }}/delete"
-                    onsubmit="return confirm('Удалить task #{{ row.id }}?');">
-                <button type="submit" class="ghost">Удалить</button>
+                    onsubmit="return confirm('Убрать task #{{ row.id }} в архив?');">
+                <button type="submit" class="ghost">В архив</button>
               </form>
             </div>
           </td>

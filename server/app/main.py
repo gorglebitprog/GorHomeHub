@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from app.auth import is_public_path, user_from_request, wants_json
 from app.db import SessionLocal
 from app.schema import apply_schema
-from app.routers import auth, events, households, presence, tasks, users
+from app.routers import apk, auth, events, households, presence, roles, setup, tasks, users
 from app.routers.presence import snapshot_presence
 from app.tailscale import tailscale_ipv4
 from app import web
@@ -80,9 +80,12 @@ app.include_router(web.router)
 app.include_router(auth.router)
 app.include_router(households.router)
 app.include_router(users.router)
+app.include_router(roles.router)
+app.include_router(setup.router)
 app.include_router(tasks.router)
 app.include_router(events.router)
 app.include_router(presence.router)
+app.include_router(apk.router)
 
 
 @app.get("/health")

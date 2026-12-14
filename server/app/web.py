@@ -1,6 +1,7 @@
 import calendar as calmod
 import re
 from datetime import date, datetime, timedelta
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -21,18 +22,23 @@ from app.auth import (
     token_from_request,
 )
 from app.models import (
+    task_visible,
+    IMPORTANCE_LABELS,
     AuthSession,
     CalendarEvent,
     EventKind,
     Household,
     Role,
     Task,
+    TaskImportance,
     TaskStatus,
     User,
     UserRole,
+    importance_rank,
 )
 from app.hotspot import normalize_mac
 from app.routers.events import to_out
+from app.routers.tasks import note_for_author, record_reminder
 from app.routers.presence import presence as load_presence
 from app.settings_store import get_router_config, get_setting, set_setting
 from app.tailscale import tailscale_ipv4
@@ -59,6 +65,10 @@ def _ctx(
         .order_by(Task.id)
         .all()
     )
+    tasks.sort(key=lambda task: (importance_rank(task.importance), -task.id))
+    viewer = getattr(request.state, "user", None)
+    viewer_id = viewer.id if viewer is not None else None
+    tasks = [task for task in tasks if task_visible(task.assignee_id, task.created_by_id, viewer_id)]
     events = db.query(CalendarEvent).order_by(CalendarEvent.start_date, CalendarEvent.id).all()
     event_rows = [to_out(item) for item in events]
     ts_ip = tailscale_ipv4()
@@ -78,6 +88,8 @@ def _ctx(
         "roles": role_rows,
         "role_titles": {row.code: row.title for row in role_rows},
         "statuses": list(TaskStatus),
+        "importances": list(TaskImportance),
+        "importance_labels": IMPORTANCE_LABELS,
         "current_user": current_user,
         "is_admin": admin,
         "can_see_family": can_see_family(current_user, db),
@@ -559,11 +571,15 @@ def add_task(
     description: str = Form(""),
     status: str = Form(TaskStatus.open.value),
     due_at: str = Form(""),
+    importance: str = Form(TaskImportance.normal.value),
+    needs_control: str = Form(""),
     db: Session = Depends(get_db),
 ):
     title = title.strip()
     if not title:
         return _render(request, db, "tasks", "Нужно название задачи")
+    if importance not in IMPORTANCE_LABELS:
+        return _render(request, db, "tasks", "Неизвестная важность")
     household = seed_default_household(db)
     assigned = int(assignee_id) if assignee_id else None
     if assigned is not None:
@@ -581,13 +597,17 @@ def add_task(
                 parsed_due = datetime.combine(date.fromisoformat(due_at), datetime.min.time())
             except ValueError:
                 return _render(request, db, "tasks", "Неправильная дата")
+    actor = getattr(request.state, "user", None)
     task = Task(
         household_id=household.id,
         title=title,
         description=description.strip() or None,
         assignee_id=assigned,
+        created_by_id=actor.id if actor is not None else None,
         status=status,
         due_at=parsed_due,
+        importance=importance,
+        needs_control=needs_control == "1",
     )
     db.add(task)
     db.commit()
@@ -597,6 +617,7 @@ def add_task(
 @router.post("/web/tasks/{task_id}/status")
 def set_task_status(
     task_id: int,
+    request: Request,
     status: str = Form(),
     db: Session = Depends(get_db),
 ):
@@ -605,9 +626,37 @@ def set_task_status(
         return RedirectResponse("/dela?error=task не найден", status_code=303)
     if status not in {s.value for s in TaskStatus}:
         return RedirectResponse("/dela?error=Неизвестный status", status_code=303)
-    task.status = status
+    actor = getattr(request.state, "user", None)
+    error = task.status_change_error(actor.id if actor is not None else None, status)
+    if error:
+        return RedirectResponse(f"/dela?error={quote(error)}", status_code=303)
+    task.apply_status(status)
+    note_for_author(
+        db,
+        task,
+        actor.id if actor is not None else None,
+        actor.display_name if actor is not None else "",
+        status,
+    )
     db.commit()
     return RedirectResponse("/dela?ok=Статус обновлён", status_code=303)
+
+
+@router.post("/web/tasks/{task_id}/remind")
+def remind_task_web(task_id: int, request: Request, db: Session = Depends(get_db)):
+    task = db.get(Task, task_id)
+    if task is None:
+        return RedirectResponse("/dela?error=task не найден", status_code=303)
+    actor = getattr(request.state, "user", None)
+    result = record_reminder(
+        db,
+        task,
+        actor.id if actor is not None else None,
+        actor.display_name if actor is not None else "",
+    )
+    if isinstance(result, str):
+        return RedirectResponse(f"/dela?error={quote(result)}", status_code=303)
+    return RedirectResponse("/dela?ok=Напоминание отправлено", status_code=303)
 
 
 @router.get("/edit/users/{user_id}", response_class=HTMLResponse)
@@ -696,6 +745,8 @@ def save_task(
     description: str = Form(""),
     status: str = Form(),
     due_at: str = Form(""),
+    importance: str = Form(TaskImportance.normal.value),
+    needs_control: str = Form(""),
     db: Session = Depends(get_db),
 ):
     row = db.get(Task, task_id)
@@ -704,6 +755,8 @@ def save_task(
     title = title.strip()
     if not title:
         return _edit(request, db, "edit_task.html", row, "У task нужен title")
+    if importance not in IMPORTANCE_LABELS:
+        return _edit(request, db, "edit_task.html", row, "Неизвестная важность")
     assigned = int(assignee_id) if assignee_id else None
     if assigned is not None:
         person = db.get(User, assigned)
@@ -720,8 +773,10 @@ def save_task(
     row.title = title
     row.description = description.strip() or None
     row.assignee_id = assigned
-    row.status = status
+    row.apply_status(status)
     row.due_at = parsed_due
+    row.importance = importance
+    row.needs_control = needs_control == "1"
     db.commit()
     return RedirectResponse("/?ok=task сохранён", status_code=303)
 
@@ -731,9 +786,9 @@ def delete_task(task_id: int, db: Session = Depends(get_db)):
     row = db.get(Task, task_id)
     if row is None:
         return RedirectResponse("/?error=task не найден", status_code=303)
-    db.delete(row)
+    row.apply_status(TaskStatus.done.value)
     db.commit()
-    return RedirectResponse("/?ok=task удалён", status_code=303)
+    return RedirectResponse("/?ok=Задача в архиве", status_code=303)
 
 
 @router.get("/dela", response_class=HTMLResponse)
