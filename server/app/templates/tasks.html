@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Задачи{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>Активные</h2>
+  {% set active = tasks | selectattr("status", "equalto", "open") | list %}
+  {% if active %}
+  <ul class="events">
+    {% for task in active %}
+    <li>
+      <div>
+        <strong>{{ task.title }}</strong>
+        <span>
+          {% if task.assignee %}{{ task.assignee.display_name }}{% else %}без исполнителя{% endif %}
+          {% if task.due_at %} · до {{ task.due_at.strftime("%Y-%m-%d") }}{% endif %}
+        </span>
+        {% if task.description %}
+        <span>{{ task.description }}</span>
+        {% endif %}
+      </div>
+      <form method="post" action="/web/tasks/{{ task.id }}/status">
+        <input type="hidden" name="status" value="done">
+        <button type="submit">Сделано</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">Нет активных задач.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Новая задача</h2>
+  <form method="post" action="/web/tasks" class="stack">
+    <label>Название
+      <input name="title" required maxlength="200" placeholder="Вынести мусор">
+    </label>
+    <label>Кто
+      <select name="assignee_id">
+        <option value="">не важно</option>
+        {% for person in people %}
+        <option value="{{ person.id }}">{{ person.display_name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>До какой даты
+      <input name="due_at" type="date">
+    </label>
+    <label>Заметка
+      <input name="description" maxlength="500" placeholder="необязательно">
+    </label>
+    <button type="submit">Добавить</button>
+  </form>
+</section>
+{% endblock %}

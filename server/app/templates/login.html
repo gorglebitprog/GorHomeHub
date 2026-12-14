@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GorHomeHub — вход</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main class="login">
+    <p class="eyebrow">Домашний хаб</p>
+    <h1>{% if needs_setup %}Первый админ{% else %}Вход{% endif %}</h1>
+    {% if error %}
+    <p class="banner" role="alert">{{ error }}</p>
+    {% endif %}
+    <form method="post" action="/login" class="card stack">
+      {% if needs_setup %}
+      <p class="empty">В базе ещё нет людей. Создайте админа — им будете входить в админку.</p>
+      <label>Имя
+        <input name="display_name" required maxlength="100" placeholder="Папа">
+      </label>
+      {% endif %}
+      <label>Логин
+        <input name="login" required minlength="2" maxlength="50" autofocus>
+      </label>
+      <label>Пароль
+        <input name="password" type="password" required minlength="4">
+      </label>
+      <button type="submit">{% if needs_setup %}Создать и войти{% else %}Войти{% endif %}</button>
+    </form>
+  </main>
+</body>
+</html>

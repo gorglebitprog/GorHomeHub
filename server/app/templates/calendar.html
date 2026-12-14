@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Календарь{% endblock %}
+{% block content %}
+<section class="card">
+  <div class="cal-nav">
+    <a class="ghost-link" href="/calendar?ym={{ cal_prev }}">←</a>
+    <h2>{{ cal_label }}</h2>
+    <a class="ghost-link" href="/calendar?ym={{ cal_next }}">→</a>
+  </div>
+  <div class="cal-grid">
+    {% for name in cal_weekdays %}
+    <div class="cal-wd">{{ name }}</div>
+    {% endfor %}
+    {% for week in cal_weeks %}
+      {% for cell in week %}
+      <a class="cal-day{% if not cell.in_month %} is-out{% endif %}{% if cell.today %} is-today{% endif %}{% if cell.picked %} is-picked{% endif %}"
+         href="/calendar?ym={{ cal_ym }}&day={{ cell.iso }}">
+        <span class="cal-num">{{ cell.num }}</span>
+        {% for event in cell.events[:3] %}
+        <span class="cal-ev">{{ event.title }}</span>
+        {% endfor %}
+        {% if cell.events|length > 3 %}
+        <span class="cal-more">ещё {{ cell.events|length - 3 }}</span>
+        {% endif %}
+      </a>
+      {% endfor %}
+    {% endfor %}
+  </div>
+</section>
+
+<section class="card">
+  <h2>{{ form_date_label }}</h2>
+  {% if day_events %}
+  <ul class="events">
+    {% for event in day_events %}
+    <li>
+      <div>
+        <strong>{{ event.title }}</strong>
+        {% if event.notes %}<span>{{ event.notes }}</span>{% endif %}
+      </div>
+      <form method="post" action="/web/events/{{ event.id }}/delete"
+            onsubmit="return confirm('Удалить событие?');">
+        <input type="hidden" name="ym" value="{{ cal_ym }}">
+        <input type="hidden" name="day" value="{{ form_date }}">
+        <button type="submit" class="ghost">Удалить</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">На этот день событий нет.</p>
+  {% endif %}
+  <form method="post" action="/web/events" class="stack" style="margin-top:14px">
+    <label>Название
+      <input name="title" required maxlength="200" placeholder="Школа, гости, поездка…">
+    </label>
+    <label>Дата
+      <input name="start_date" type="date" required value="{{ form_date }}">
+    </label>
+    <label>Заметка
+      <input name="notes" maxlength="500" placeholder="необязательно">
+    </label>
+    <button type="submit">Добавить</button>
+  </form>
+</section>
+{% endblock %}

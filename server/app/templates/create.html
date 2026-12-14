@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Классификатор{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>Люди</h2>
+  <form method="post" action="/web/users" class="stack">
+    <label>Имя
+      <input name="display_name" required maxlength="100" placeholder="Папа">
+    </label>
+    <label>Логин
+      <input name="login" required minlength="2" maxlength="50" placeholder="dad">
+    </label>
+    <label>Роль
+      <select name="role">
+        {% for role in roles %}
+        <option value="{{ role.code }}" {% if role.code == 'member' %}selected{% endif %}>
+          {{ role.title }}
+        </option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Пароль
+      <input name="password" type="password" required minlength="4" autocomplete="new-password">
+    </label>
+    <button type="submit">Добавить</button>
+  </form>
+</section>
+{% endblock %}

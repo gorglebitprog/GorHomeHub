@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Настройки{% endblock %}
+{% block content %}
+<div class="grid settings-grid">
+  <section class="card">
+    <h2>Моя учётка</h2>
+    {% if current_user %}
+    <form method="post" action="/web/settings/account" class="stack">
+      <label>Имя
+        <input name="display_name" required maxlength="100" value="{{ current_user.display_name }}">
+      </label>
+      <label>Логин
+        <input name="login" required minlength="2" maxlength="50" value="{{ current_user.login }}">
+      </label>
+      <label>Роль
+        <input value="{{ role_titles.get(current_user.role, current_user.role) }}" disabled>
+      </label>
+      <label>Новый пароль (пусто — не менять)
+        <input name="password" type="password" minlength="4" autocomplete="new-password">
+      </label>
+      <button type="submit">Сохранить</button>
+    </form>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Связь с хабом</h2>
+    {% if tailscale_ipv4 %}
+    <p class="empty">Tailscale на этом ПК:</p>
+    <p class="path">{{ tailscale_url }}</p>
+    <p class="empty">В приложении в поле «С улицы» вставьте этот адрес. На телефоне и ПК — один аккаунт Tailscale.</p>
+    {% else %}
+    <p class="empty">Tailscale не найден. Поставьте приложение на ПК, войдите, обновите страницу — появится адрес 100.x.x.x.</p>
+    {% endif %}
+  </section>
+
+  {% if is_admin %}
+  <section class="card">
+    <h2>Роутер Wi‑Fi</h2>
+    <p class="empty">Нужен, чтобы вкладка «Кто дома» видела устройства в сети. Тип «Авто» отличает Tenda от Keenetic.</p>
+    <form method="post" action="/web/settings/router" class="stack">
+      <label>Тип
+        <select name="router_type">
+          {% for value, label in router_types %}
+          <option value="{{ value }}" {% if router.kind == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Адрес
+        <input name="router_url" value="{{ router.url }}" placeholder="http://192.168.100.1">
+      </label>
+      <label>Логин (у Tenda часто не нужен)
+        <input name="router_login" value="{{ router.login }}" placeholder="admin">
+      </label>
+      <label>Пароль (пусто — не менять)
+        <input name="router_password" type="password" autocomplete="new-password">
+      </label>
+      <button type="submit">Сохранить роутер</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Админ</h2>
+    <p class="empty">Сырые таблицы базы — только для отладки.</p>
+    <p class="path">{{ db_path }}</p>
+    <p><a href="/">Открыть данные</a></p>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

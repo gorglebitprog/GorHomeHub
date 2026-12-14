@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Изменить household{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>households / id={{ row.id }}</h2>
+  <form method="post" action="/web/households/{{ row.id }}" class="stack">
+    <label>name
+      <input name="name" required maxlength="100" value="{{ row.name }}">
+    </label>
+    <div class="actions">
+      <button type="submit">Сохранить</button>
+      <a href="/">К данным</a>
+    </div>
+  </form>
+  <form method="post" action="/web/households/{{ row.id }}/delete" class="danger"
+        onsubmit="return confirm('Удалить household и всех людей с заданиями в нём?');">
+    <button type="submit" class="ghost">Удалить</button>
+  </form>
+</section>
+{% endblock %}

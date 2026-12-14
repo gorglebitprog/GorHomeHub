@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GorHomeHub — {% block title %}{{ household.name }}{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css?v=cal1">
+</head>
+<body>
+  <header class="top">
+    <div class="top-row">
+      <div>
+        <p class="eyebrow">Домашний хаб</p>
+        <h1>{{ household.name }}</h1>
+      </div>
+      {% if current_user %}
+      <form method="post" action="/logout" class="who">
+        <a href="/settings">{{ current_user.display_name }}</a>
+        <button type="submit" class="ghost">Выйти</button>
+      </form>
+      {% endif %}
+    </div>
+    <nav class="tabs" aria-label="Разделы">
+      <a href="/dela" class="tab {% if tab == 'tasks' %}is-active{% endif %}">Задачи</a>
+      <a href="/calendar" class="tab {% if tab == 'calendar' %}is-active{% endif %}">Календарь</a>
+      <a href="/home" class="tab {% if tab == 'home' %}is-active{% endif %}">Кто дома</a>
+      {% if can_see_family %}
+      <a href="/family" class="tab {% if tab == 'family' %}is-active{% endif %}">Семья</a>
+      {% endif %}
+      <a href="/settings" class="tab {% if tab == 'settings' %}is-active{% endif %}">Настройки</a>
+      {% if is_admin %}
+      <a href="/" class="tab {% if tab == 'view' %}is-active{% endif %}">Данные</a>
+      {% endif %}
+    </nav>
+  </header>
+
+  {% if error %}
+  <p class="banner" role="alert">{{ error }}</p>
+  {% endif %}
+  {% if ok %}
+  <p class="banner banner-ok">{{ ok }}</p>
+  {% endif %}
+
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

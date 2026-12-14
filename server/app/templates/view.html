@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Данные{% endblock %}
+{% block content %}
+{% for table in db_tables %}
+<section class="card">
+  <h2>{{ table.name }}</h2>
+  {% if table.rows %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          {% for col in table.columns %}
+          <th>{{ col }}</th>
+          {% endfor %}
+          {% if table.name in ["users", "tasks"] %}
+          <th></th>
+          {% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in table.rows %}
+        <tr>
+          {% for cell in row.cells %}
+          <td>{{ cell }}</td>
+          {% endfor %}
+          {% if table.name == "users" %}
+          <td>
+            <div class="actions">
+              <a href="/edit/users/{{ row.id }}">Изменить</a>
+              <form method="post" action="/web/users/{{ row.id }}/delete"
+                    onsubmit="return confirm('Удалить user?');">
+                <button type="submit" class="ghost">Удалить</button>
+              </form>
+            </div>
+          </td>
+          {% elif table.name == "tasks" %}
+          <td>
+            <div class="actions">
+              <a href="/edit/tasks/{{ row.id }}">Изменить</a>
+              <form method="post" action="/web/tasks/{{ row.id }}/delete"
+                    onsubmit="return confirm('Удалить task #{{ row.id }}?');">
+                <button type="submit" class="ghost">Удалить</button>
+              </form>
+            </div>
+          </td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">Таблица пустая.</p>
+  {% endif %}
+</section>
+{% endfor %}
+{% endblock %}

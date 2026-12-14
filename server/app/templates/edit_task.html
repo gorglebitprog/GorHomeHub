@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Изменить task{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>tasks / id={{ row.id }}</h2>
+  <form method="post" action="/web/tasks/{{ row.id }}" class="stack">
+    <label>title
+      <input name="title" required maxlength="200" value="{{ row.title }}">
+    </label>
+    <label>description
+      <input name="description" maxlength="500" value="{{ row.description or '' }}">
+    </label>
+    <label>assignee_id
+      <select name="assignee_id">
+        <option value="" {% if row.assignee_id is none %}selected{% endif %}>NULL</option>
+        {% for person in people %}
+        <option value="{{ person.id }}" {% if person.id == row.assignee_id %}selected{% endif %}>
+          {{ person.id }} — {{ person.login }}
+        </option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>status
+      <select name="status">
+        {% for item in statuses %}
+        <option value="{{ item.value }}" {% if item.value == row.status %}selected{% endif %}>
+          {{ item.value }}
+        </option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>due_at
+      <input name="due_at" type="datetime-local" value="{{ due_at_value }}">
+    </label>
+    <div class="actions">
+      <button type="submit">Сохранить</button>
+      <a href="/">К данным</a>
+    </div>
+  </form>
+  <form method="post" action="/web/tasks/{{ row.id }}/delete" class="danger"
+        onsubmit="return confirm('Удалить task #{{ row.id }}?');">
+    <button type="submit" class="ghost">Удалить</button>
+  </form>
+</section>
+{% endblock %}

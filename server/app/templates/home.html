@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Кто дома{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>По домашнему Wi‑Fi</h2>
+  {% if presence.error %}
+  <p class="banner" role="alert">{{ presence.error }}</p>
+  {% endif %}
+  {% if presence.router_ok %}
+  <p class="empty">«Дома» = телефон или компьютер сейчас в домашнем Wi‑Fi. MAC должен совпасть с тем, что видит роутер, а не с адресом из «О телефоне».</p>
+  {% endif %}
+  <ul class="people-home">
+    {% for member in presence.members %}
+    <li>
+      <strong>{{ member.display_name }}</strong>
+      {% if member.home %}
+      <span class="pill home">дома</span>
+      {% elif not member.wifi_mac %}
+      <span class="pill away">нет MAC</span>
+      {% else %}
+      <span class="pill away">не в Wi‑Fi</span>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% if presence.unknown_hosts %}
+<section class="card">
+  <h2>В сети, но без человека</h2>
+  <p class="empty">Скопируй MAC в карточку человека на вкладке «Семья».</p>
+  <ul class="events">
+    {% for host in presence.unknown_hosts %}
+    <li>
+      <div>
+        <strong>{{ host.name }}</strong>
+        <span>{{ host.mac }} · {{ host.ip }}</span>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

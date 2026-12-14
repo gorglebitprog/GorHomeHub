@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Человек{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>{{ row.display_name }}</h2>
+  <form method="post" action="/web/users/{{ row.id }}" class="stack">
+    <label>Имя
+      <input name="display_name" required maxlength="100" value="{{ row.display_name }}">
+    </label>
+    <label>Логин
+      <input name="login" required minlength="2" maxlength="50" value="{{ row.login }}">
+    </label>
+    <label>Роль
+      <select name="role">
+        {% for role in roles %}
+        <option value="{{ role.code }}" {% if role.code == row.role %}selected{% endif %}>
+          {{ role.title }}
+        </option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>MAC Wi‑Fi
+      <input name="wifi_mac" value="{{ row.wifi_mac or '' }}" placeholder="aa:bb:cc:dd:ee:ff">
+    </label>
+    <label>Пароль (пусто — не менять)
+      <input name="password" type="password" minlength="4" autocomplete="new-password">
+    </label>
+    <div class="actions">
+      <button type="submit">Сохранить</button>
+      <a href="/family">К семье</a>
+    </div>
+  </form>
+  <form method="post" action="/web/users/{{ row.id }}/delete" class="danger"
+        onsubmit="return confirm('Удалить {{ row.display_name }}?');">
+    <button type="submit" class="ghost">Удалить</button>
+  </form>
+</section>
+{% endblock %}
