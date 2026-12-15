@@ -42,6 +42,8 @@ class TaskCreate(BaseModel):
     household_id: int | None = None
     importance: TaskImportance = TaskImportance.normal
     needs_control: bool = False
+    repeat_rule: str = ""
+    repeat_days: str = ""
 
 
 class TaskUpdate(BaseModel):
@@ -52,6 +54,8 @@ class TaskUpdate(BaseModel):
     due_at: datetime | None = None
     importance: TaskImportance | None = None
     needs_control: bool | None = None
+    repeat_rule: str | None = None
+    repeat_days: str | None = None
 
 
 class TaskOut(BaseModel):
@@ -65,6 +69,8 @@ class TaskOut(BaseModel):
     status: str
     importance: str = TaskImportance.normal.value
     needs_control: bool = False
+    repeat_rule: str = ""
+    repeat_days: str = ""
     archived: bool = False
     due_at: datetime | None
     created_at: datetime

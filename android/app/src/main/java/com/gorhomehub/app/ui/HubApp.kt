@@ -3,6 +3,8 @@ package com.gorhomehub.app.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,9 +14,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -37,6 +41,7 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -73,6 +78,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.gorhomehub.app.BuildConfig
 import com.gorhomehub.app.EventDto
+import com.gorhomehub.app.HubUiState
 import com.gorhomehub.app.HubViewModel
 import com.gorhomehub.app.MemberPresenceDto
 import com.gorhomehub.app.TaskDto
@@ -128,7 +134,22 @@ fun HubApp(vm: HubViewModel) {
                                 "Ждёт отправки: ${vm.state.pendingCount}",
                                 style = MaterialTheme.typography.labelSmall,
                             )
-                        } else if (vm.state.routeLabel.isNotBlank() && !vm.state.hubSleeping) {
+                        }
+                        if (!vm.state.outboxError.isNullOrBlank()) {
+                            Text(
+                                vm.state.outboxError ?: "",
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                            TextButton(onClick = vm::discardOutboxHead) {
+                                Text("Убрать из очереди")
+                            }
+                        }
+                        if (vm.state.pendingCount == 0 &&
+                            vm.state.outboxError.isNullOrBlank() &&
+                            vm.state.routeLabel.isNotBlank() &&
+                            !vm.state.hubSleeping
+                        ) {
                             Text(
                                 "через ${vm.state.routeLabel}",
                                 style = MaterialTheme.typography.labelSmall,
@@ -408,9 +429,13 @@ private fun SettingsScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
 private fun TasksScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
     val state = vm.state
     val names = state.users.associate { it.id to it.display_name }
-    val visible = state.tasks.filter { it.visibleTo(state.userId) }
+    val visible = state.tasks.filter { task ->
+        (state.isAdmin || task.visibleTo(state.userId)) && task.matchesFilters(state)
+    }
     val active = visible.filter { !it.archived }
     val archive = visible.filter { it.archived }
+    val showActive = state.taskScope != "archive"
+    val showArchive = state.taskScope != "active"
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -422,34 +447,60 @@ private fun TasksScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
         if (state.error != null) {
             item { Text(state.error ?: "", color = MaterialTheme.colorScheme.error) }
         }
-        item { Text("Активные", style = MaterialTheme.typography.titleMedium) }
+        item { TaskFilters(state, vm) }
+        if (showActive) {
+            item { Text("Активные", style = MaterialTheme.typography.titleMedium) }
+        }
         if (state.loading && state.tasks.isEmpty() && !state.hubSleeping) {
             item { CircularProgressIndicator(modifier = Modifier.padding(24.dp)) }
         }
-        if (active.isEmpty() && !state.loading && !state.hubSleeping) {
-            item { Text("Нет активных задач.") }
+        if (showActive && active.isEmpty() && !state.loading && !state.hubSleeping) {
+            item { Text(if (state.taskScope == "active") "Нет активных задач." else "Нет таких активных задач.") }
         }
-        items(active, key = { it.id }) { task ->
-            TaskCard(
-                task,
-                names[task.assignee_id],
-                me = state.userId,
-                onDone = { vm.markDone(task) },
-                onReview = { vm.markReview(task) },
-                onArchive = { vm.archiveTask(task) },
-                onRemind = { vm.remind(task) },
-            )
+        if (showActive) {
+            items(active, key = { it.id }) { task ->
+                TaskCard(
+                    task,
+                    names[task.assignee_id],
+                    me = state.userId,
+                    onDone = { vm.markDone(task) },
+                    onReview = { vm.markReview(task) },
+                    onArchive = { vm.archiveTask(task) },
+                    onRemind = { vm.remind(task) },
+                )
+            }
         }
-        if (archive.isNotEmpty()) {
+        if (showArchive) {
             item { Text("Архив", style = MaterialTheme.typography.titleMedium) }
+            if (archive.isEmpty() && !state.loading) {
+                item { Text(if (state.taskScope == "archive") "Архив пуст." else "В архиве ничего не нашлось.") }
+            }
             items(archive, key = { "arch-${it.id}" }) { task ->
-                ArchiveTaskCard(task, names[task.assignee_id])
+                ArchiveTaskCard(
+                    task,
+                    names[task.assignee_id],
+                    canDelete = state.isAdmin || task.id < 0,
+                    onDelete = { vm.deleteTask(task) },
+                )
             }
         }
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Новая задача", style = MaterialTheme.typography.titleMedium)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = vm::toggleTaskComposer),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "Новая задача",
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(if (state.taskComposerOpen) "Свернуть" else "Открыть")
+                    }
+                    if (!state.taskComposerOpen) return@Column
                     OutlinedTextField(
                         value = state.newTitle,
                         onValueChange = vm::onNewTitle,
@@ -498,6 +549,26 @@ private fun TasksScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
                             onCheckedChange = vm::onTaskNeedsControl,
                         )
                         Text("Контролировать")
+                    }
+                    Text("Повтор", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TaskFilterChip("Нет", state.taskRepeat.isEmpty()) { vm.onTaskRepeat("") }
+                        TaskFilterChip("Каждый день", state.taskRepeat == "daily") { vm.onTaskRepeat("daily") }
+                        TaskFilterChip("По дням", state.taskRepeat == "weekly") { vm.onTaskRepeat("weekly") }
+                    }
+                    if (state.taskRepeat == "weekly") {
+                        val pickedDays = state.taskRepeatDays.split(",").toSet()
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            listOf(1 to "Пн", 2 to "Вт", 3 to "Ср", 4 to "Чт", 5 to "Пт", 6 to "Сб", 7 to "Вс")
+                                .forEach { (day, name) ->
+                                    TaskFilterChip(name, pickedDays.contains(day.toString())) {
+                                        vm.toggleRepeatDay(day)
+                                    }
+                                }
+                        }
                     }
                     OutlinedTextField(
                         value = state.taskNote,
@@ -803,6 +874,7 @@ private fun CalendarScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
     val picked = state.pickedDay.ifBlank { today.toString() }
     val weeks = remember(year, month) { monthWeeks(year, month) }
     val dayEvents = state.events.filter { eventCovers(it, picked) }
+    val dayTasks = tasksDue(state, picked)
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -846,6 +918,8 @@ private fun CalendarScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
                                     inMonth = day.monthValue == month,
                                     today = day == today,
                                     picked = iso == picked,
+                                    rails = railTones(state, iso),
+                                    startLabel = taskStartLabel(taskStarts(state, iso)),
                                     events = state.events.filter { eventCovers(it, iso) },
                                     onClick = { vm.pickDay(iso) },
                                     modifier = Modifier.weight(1f),
@@ -860,8 +934,24 @@ private fun CalendarScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(dayTitle(picked), style = MaterialTheme.typography.titleMedium)
-                    if (dayEvents.isEmpty()) {
-                        Text("На этот день событий нет.")
+                    if (dayTasks.isEmpty() && dayEvents.isEmpty()) {
+                        Text("На этот день пусто.")
+                    }
+                    dayTasks.forEach { task ->
+                        Column(Modifier.fillMaxWidth()) {
+                            Text(task.title, style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                buildString {
+                                    append("задача")
+                                    task.due_at?.take(10)?.let { due ->
+                                        append(if (due < today.toString()) " · срок прошёл" else " · до $due")
+                                    }
+                                    state.users.find { it.id == task.assignee_id }?.display_name?.let { append(" · $it") }
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            TextButton(onClick = { vm.openTab("tasks") }) { Text("К задаче") }
+                        }
                     }
                     dayEvents.forEach { event ->
                         EventRow(event, onDelete = { vm.deleteEvent(event.id) })
@@ -879,6 +969,17 @@ private fun CalendarScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
                         value = state.eventDate.ifBlank { picked },
                         onPick = vm::onEventDate,
                     )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = state.eventBirthday, onCheckedChange = vm::onEventBirthday)
+                        Text("День рождения, каждый год")
+                    }
+                    if (state.eventBirthday) {
+                        AssigneeField(
+                            people = state.users,
+                            selectedId = state.eventPersonId,
+                            onSelect = vm::onEventPerson,
+                        )
+                    }
                     OutlinedTextField(
                         value = state.eventNote,
                         onValueChange = vm::onEventNote,
@@ -904,40 +1005,61 @@ private fun DayCell(
     inMonth: Boolean,
     today: Boolean,
     picked: Boolean,
+    rails: List<Int>,
+    startLabel: String?,
     events: List<EventDto>,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val eventFill = events.firstOrNull()?.let { eventPastel(it.id) }
     val bg = when {
-        picked -> MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
-        today -> MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+        eventFill != null -> eventFill
         !inMonth -> Color(0xFFF3F0EA)
-        else -> Color.Transparent
+        else -> Color.White
     }
+    val ink = if (inMonth) MaterialTheme.colorScheme.onSurface else Color(0xFF8A8378)
+    val border = if (picked || today) MaterialTheme.colorScheme.primary else Color(0xFFE4DDD2)
     Column(
         modifier = modifier
-            .height(52.dp)
-            .border(0.5.dp, Color(0xFFE4DDD2))
+            .heightIn(min = 64.dp)
+            .border(if (picked) 1.5.dp else 0.5.dp, border)
             .background(bg)
             .clickable(onClick = onClick)
-            .padding(2.dp),
+            .padding(3.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(
             day.dayOfMonth.toString(),
             fontSize = 11.sp,
-            color = if (inMonth) MaterialTheme.colorScheme.onSurface else Color(0xFF8A8378),
+            color = ink,
         )
-        events.take(3).forEach { event ->
+        if (!startLabel.isNullOrBlank()) {
             Text(
-                event.title,
+                startLabel,
                 fontSize = 8.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 color = MaterialTheme.colorScheme.primary,
             )
         }
-        if (events.size > 3) {
-            Text("ещё ${events.size - 3}", fontSize = 8.sp)
+        events.take(1).forEach { event ->
+            Text(
+                event.title,
+                fontSize = 8.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = ink,
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        rails.forEach { tone ->
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(railColor(tone, false)),
+            )
         }
     }
 }
@@ -953,6 +1075,9 @@ private fun EventRow(event: EventDto, onDelete: () -> Unit) {
             Text(event.title, style = MaterialTheme.typography.titleSmall)
             if (event.id < 0) {
                 Text("ждёт отправки", style = MaterialTheme.typography.bodySmall)
+            }
+            if (event.yearly || event.kind == "birthday") {
+                Text("каждый год", style = MaterialTheme.typography.bodySmall)
             }
             if (!event.notes.isNullOrBlank()) {
                 Text(event.notes ?: "", style = MaterialTheme.typography.bodySmall)
@@ -978,29 +1103,105 @@ private fun EventRow(event: EventDto, onDelete: () -> Unit) {
 }
 
 @Composable
-private fun ArchiveTaskCard(task: TaskDto, assignee: String?) {
+private fun ArchiveTaskCard(
+    task: TaskDto,
+    assignee: String?,
+    canDelete: Boolean,
+    onDelete: () -> Unit,
+) {
+    var confirm by remember { mutableStateOf(false) }
     val who = assignee ?: "без исполнителя"
     Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp)) {
-            Text(task.title, style = MaterialTheme.typography.titleMedium)
-            Text(
-                importanceLabel(task.importance),
-                color = importanceColor(task.importance),
-                style = MaterialTheme.typography.labelMedium,
-            )
-            Text("архив · $who", style = MaterialTheme.typography.bodySmall)
-            if (!task.description.isNullOrBlank()) {
-                Text(task.description ?: "", style = MaterialTheme.typography.bodySmall)
+        Row(
+            Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(task.title, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    importanceLabel(task.importance),
+                    color = importanceColor(task.importance),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                Text("архив · $who", style = MaterialTheme.typography.bodySmall)
+                if (!task.description.isNullOrBlank()) {
+                    Text(task.description ?: "", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            if (canDelete) {
+                TextButton(onClick = { confirm = true }) { Text("Удалить") }
             }
         }
     }
+    if (canDelete && confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text("Удалить задачу?") },
+            text = { Text("Она пропадёт из архива.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirm = false
+                    onDelete()
+                }) { Text("Удалить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirm = false }) { Text("Отмена") }
+            },
+        )
+    }
 }
 
-@Composable
 private fun TaskDto.visibleTo(me: Int): Boolean {
     if (id < 0) return true
     if (assignee_id == null) return true
     return assignee_id == me || created_by_id == me
+}
+
+private fun TaskDto.matchesFilters(state: HubUiState): Boolean {
+    if (state.taskHighOnly && importance != "high") return false
+    return when (state.taskWho) {
+        "mine" -> assignee_id == state.userId || id < 0
+        "author" -> created_by_id == state.userId || id < 0
+        else -> true
+    }
+}
+
+@Composable
+@OptIn(ExperimentalMaterial3Api::class)
+private fun TaskFilters(state: HubUiState, vm: HubViewModel) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        TaskFilterChip("Активные", state.taskScope == "active") { vm.onTaskScope("active") }
+        TaskFilterChip("Архив", state.taskScope == "archive") { vm.onTaskScope("archive") }
+        TaskFilterChip("Все", state.taskScope == "all") { vm.onTaskScope("all") }
+        TaskFilterChip("Мне", state.taskWho == "mine") { vm.onTaskWho(if (state.taskWho == "mine") "all" else "mine") }
+        TaskFilterChip("От меня", state.taskWho == "author") { vm.onTaskWho(if (state.taskWho == "author") "all" else "author") }
+        TaskFilterChip("Высокие", state.taskHighOnly) { vm.onTaskHighOnly(!state.taskHighOnly) }
+    }
+}
+
+@Composable
+@OptIn(ExperimentalMaterial3Api::class)
+private fun TaskFilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label) },
+    )
+}
+
+private fun repeatLabel(rule: String, days: String): String {
+    if (rule == "daily") return "каждый день"
+    if (rule != "weekly") return ""
+    val names = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+    return days.split(",")
+        .mapNotNull { it.toIntOrNull() }
+        .filter { it in 1..7 }
+        .joinToString(" ") { names[it - 1] }
 }
 
 private fun importanceLabel(code: String): String = when (code) {
@@ -1035,45 +1236,46 @@ private fun TaskCard(
         task.assignee_id != null &&
         task.assignee_id != me &&
         (task.created_by_id == me || task.id < 0)
+    val showReview = task.needs_control && task.status == "open" && assigneeHere
+    val showArchive = task.needs_control && mine
+    val showDone = !task.needs_control && task.status == "open" && canFinish
     Card(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(task.title, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    importanceLabel(task.importance),
-                    color = importanceColor(task.importance),
-                    style = MaterialTheme.typography.labelMedium,
-                )
-                Text(
-                    buildString {
-                        if (task.id < 0) append("ждёт отправки · ")
-                        if (task.needs_control) append("контроль · ")
-                        if (task.status == "review") append("к проверке · ")
+        Column(Modifier.padding(14.dp)) {
+            Text(task.title, style = MaterialTheme.typography.titleMedium)
+            Text(
+                importanceLabel(task.importance),
+                color = importanceColor(task.importance),
+                style = MaterialTheme.typography.labelMedium,
+            )
+            Text(
+                buildString {
+                    if (task.id < 0) append("ждёт отправки · ")
+                    if (task.needs_control) append("контроль · ")
+                    if (task.status == "review") append("к проверке · ")
                         append(who)
                         append(due)
+                        val repeat = repeatLabel(task.repeat_rule, task.repeat_days)
+                        if (repeat.isNotBlank()) append(" · $repeat")
                     },
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                if (!task.description.isNullOrBlank()) {
-                    Text(task.description ?: "", style = MaterialTheme.typography.bodySmall)
-                }
+                style = MaterialTheme.typography.bodySmall,
+            )
+            if (!task.description.isNullOrBlank()) {
+                Text(task.description ?: "", style = MaterialTheme.typography.bodySmall)
             }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (task.needs_control) {
-                    if (task.status == "open" && assigneeHere) {
-                        Button(onClick = onReview) { Text("К проверке") }
+            if (showReview || showArchive || showDone || canRemind) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (showReview) {
+                        TextButton(onClick = onReview) { Text("К проверке") }
                     }
-                    if (mine) {
-                        OutlinedButton(onClick = onArchive) { Text("В архив") }
+                    if (showArchive) {
+                        TextButton(onClick = onArchive) { Text("В архив") }
                     }
-                } else if (task.status == "open" && canFinish) {
-                    Button(onClick = onDone) { Text("Сделано") }
-                }
-                if (canRemind) {
-                    OutlinedButton(onClick = onRemind) { Text("Напомнить") }
+                    if (showDone) {
+                        TextButton(onClick = onDone) { Text("Сделано") }
+                    }
+                    if (canRemind) {
+                        TextButton(onClick = onRemind) { Text("Напомнить") }
+                    }
                 }
             }
         }
@@ -1202,6 +1404,107 @@ private fun monthWeeks(year: Int, month: Int): List<List<LocalDate>> {
     return (0 until 6).map { week ->
         (0 until 7).map { offset -> start.plusDays((week * 7 + offset).toLong()) }
     }.filter { week -> week.any { it.monthValue == month && it.year == year } }
+}
+
+private fun taskDueDate(task: TaskDto): LocalDate? {
+    if (task.archived) return null
+    return task.due_at?.take(10)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+}
+
+private fun taskSegments(due: LocalDate, today: LocalDate): List<Pair<LocalDate, LocalDate>> {
+    return if (!due.isBefore(today)) {
+        listOf(today to due)
+    } else {
+        listOf(today to today, due to due)
+    }
+}
+
+private fun taskVisible(state: HubUiState, task: TaskDto): Boolean {
+    return state.isAdmin || task.visibleTo(state.userId)
+}
+
+private fun tasksDue(state: HubUiState, iso: String): List<TaskDto> {
+    val day = runCatching { LocalDate.parse(iso) }.getOrNull() ?: return emptyList()
+    val today = LocalDate.now()
+    return state.tasks.filter { task ->
+        val due = taskDueDate(task) ?: return@filter false
+        taskVisible(state, task) && taskSegments(due, today).any { !day.isBefore(it.first) && !day.isAfter(it.second) }
+    }
+}
+
+private fun railTones(state: HubUiState, iso: String): List<Int> {
+    val day = runCatching { LocalDate.parse(iso) }.getOrNull() ?: return emptyList()
+    val today = LocalDate.now()
+    return state.tasks.mapNotNull { task ->
+        val due = taskDueDate(task) ?: return@mapNotNull null
+        if (!taskVisible(state, task)) return@mapNotNull null
+        if (taskSegments(due, today).none { !day.isBefore(it.first) && !day.isAfter(it.second) }) return@mapNotNull null
+        val left = java.time.temporal.ChronoUnit.DAYS.between(day, due).toInt()
+        when {
+            left <= 0 -> 0
+            left == 1 -> 1
+            left <= 3 -> 2
+            else -> 3
+        }
+    }.sorted()
+}
+
+private val eventPastels = listOf(
+    Color(0xFFF6D6D6),
+    Color(0xFFF6E3C4),
+    Color(0xFFF3EFC2),
+    Color(0xFFD7EFD4),
+    Color(0xFFD4E8F6),
+    Color(0xFFE4D8F6),
+    Color(0xFFF6D6EA),
+    Color(0xFFD8F0EA),
+)
+
+private fun eventPastel(id: Int): Color {
+    val size = eventPastels.size
+    val index = ((id % size) + size) % size
+    return eventPastels[index]
+}
+
+private fun railColor(tone: Int, onEvent: Boolean): Color {
+    if (onEvent) {
+        return when (tone) {
+            0 -> Color(0xFFFFB0AA)
+            1 -> Color(0xFFFFB067)
+            2 -> Color(0xFFFFE08A)
+            else -> Color(0xFF8EE0B0)
+        }
+    }
+    return when (tone) {
+        0 -> Color(0xFFD6453D)
+        1 -> Color(0xFFE07A2F)
+        2 -> Color(0xFFE0C04A)
+        else -> Color(0xFF2F9E5A)
+    }
+}
+
+private fun taskStartLabel(tasks: List<TaskDto>): String? {
+    return when (tasks.size) {
+        0 -> null
+        1 -> tasks[0].title
+        else -> {
+            val word = when (tasks.size % 10) {
+                1 -> if (tasks.size % 100 == 11) "задач" else "задача"
+                2, 3, 4 -> if (tasks.size % 100 in 12..14) "задач" else "задачи"
+                else -> "задач"
+            }
+            "${tasks.size} $word"
+        }
+    }
+}
+
+private fun taskStarts(state: HubUiState, iso: String): List<TaskDto> {
+    val day = runCatching { LocalDate.parse(iso) }.getOrNull() ?: return emptyList()
+    val today = LocalDate.now()
+    return state.tasks.filter { task ->
+        val due = taskDueDate(task) ?: return@filter false
+        taskVisible(state, task) && taskSegments(due, today).any { it.first == day }
+    }
 }
 
 private fun eventCovers(event: EventDto, iso: String): Boolean {

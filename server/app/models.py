@@ -116,6 +116,8 @@ class Task(Base):
         server_default="'normal'",
     )
     needs_control: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    repeat_rule: Mapped[str] = mapped_column(String(20), default="", server_default="''")
+    repeat_days: Mapped[str] = mapped_column(String(20), default="", server_default="''")
     archived: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     due_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
@@ -127,6 +129,18 @@ class Task(Base):
         foreign_keys=[assignee_id],
     )
     creator: Mapped[User | None] = relationship(foreign_keys=[created_by_id])
+
+    def repeat_label(self) -> str:
+        if self.repeat_rule == "daily":
+            return "каждый день"
+        if self.repeat_rule != "weekly":
+            return ""
+        names = ("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+        picked = []
+        for piece in (self.repeat_days or "").split(","):
+            if piece.isdigit() and 1 <= int(piece) <= 7:
+                picked.append(names[int(piece) - 1])
+        return " ".join(picked)
 
     def apply_status(self, status: str) -> None:
         self.status = status

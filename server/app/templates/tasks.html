@@ -1,6 +1,28 @@
 {% extends "base.html" %}
 {% block title %}Задачи{% endblock %}
 {% block content %}
+<nav class="filters" aria-label="Фильтр задач">
+  <a class="chip {% if scope == 'active' %}is-on{% endif %}" href="{{ filter_href(scope='active') }}">Активные</a>
+  <a class="chip {% if scope == 'archive' %}is-on{% endif %}" href="{{ filter_href(scope='archive') }}">Архив</a>
+  <a class="chip {% if scope == 'all' %}is-on{% endif %}" href="{{ filter_href(scope='all') }}">Все</a>
+  {% if who == 'mine' %}
+  <a class="chip is-on" href="{{ filter_href(who='all') }}">Мне</a>
+  {% else %}
+  <a class="chip" href="{{ filter_href(who='mine') }}">Мне</a>
+  {% endif %}
+  {% if who == 'author' %}
+  <a class="chip is-on" href="{{ filter_href(who='all') }}">От меня</a>
+  {% else %}
+  <a class="chip" href="{{ filter_href(who='author') }}">От меня</a>
+  {% endif %}
+  {% if high %}
+  <a class="chip is-on" href="{{ filter_href(high=false) }}">Высокие</a>
+  {% else %}
+  <a class="chip" href="{{ filter_href(high=true) }}">Высокие</a>
+  {% endif %}
+</nav>
+
+{% if scope != 'archive' %}
 <section class="card">
   <h2>Активные</h2>
   {% set active = tasks | rejectattr("archived") | list %}
@@ -16,6 +38,7 @@
           {% if task.status == "review" %}к проверке · {% endif %}
           {% if task.assignee %}{{ task.assignee.display_name }}{% else %}без исполнителя{% endif %}
           {% if task.due_at %} · до {{ task.due_at.strftime("%Y-%m-%d") }}{% endif %}
+          {% if task.repeat_label() %} · {{ task.repeat_label() }}{% endif %}
         </span>
         {% if task.description %}
         <span>{{ task.description }}</span>
@@ -24,25 +47,25 @@
       <div class="actions">
         {% if task.needs_control %}
           {% if task.status == "open" and (task.assignee_id is none or (current_user and task.assignee_id == current_user.id)) %}
-          <form method="post" action="/web/tasks/{{ task.id }}/status">
+          <form method="post" action="/web/tasks/{{ task.id }}/status{% if filter_qs %}?{{ filter_qs }}{% endif %}">
             <input type="hidden" name="status" value="review">
             <button type="submit">К проверке</button>
           </form>
           {% endif %}
           {% if current_user and task.created_by_id == current_user.id %}
-          <form method="post" action="/web/tasks/{{ task.id }}/status">
+          <form method="post" action="/web/tasks/{{ task.id }}/status{% if filter_qs %}?{{ filter_qs }}{% endif %}">
             <input type="hidden" name="status" value="done">
             <button type="submit">В архив</button>
           </form>
           {% endif %}
         {% elif task.status == "open" and ((task.created_by_id is none and task.assignee_id is none) or (current_user and (task.created_by_id == current_user.id or task.assignee_id == current_user.id))) %}
-          <form method="post" action="/web/tasks/{{ task.id }}/status">
+          <form method="post" action="/web/tasks/{{ task.id }}/status{% if filter_qs %}?{{ filter_qs }}{% endif %}">
             <input type="hidden" name="status" value="done">
             <button type="submit">Сделано</button>
           </form>
         {% endif %}
         {% if task.status == "open" and task.assignee_id and current_user and task.created_by_id == current_user.id and task.assignee_id != current_user.id %}
-        <form method="post" action="/web/tasks/{{ task.id }}/remind">
+        <form method="post" action="/web/tasks/{{ task.id }}/remind{% if filter_qs %}?{{ filter_qs }}{% endif %}">
           <button type="submit" class="ghost">Напомнить</button>
         </form>
         {% endif %}
@@ -51,14 +74,16 @@
     {% endfor %}
   </ul>
   {% else %}
-  <p class="empty">Нет активных задач.</p>
+  <p class="empty">{% if scope == 'active' and who == 'all' and not high %}Нет активных задач.{% else %}Нет таких активных задач.{% endif %}</p>
   {% endif %}
 </section>
+{% endif %}
 
+{% if scope != 'active' %}
 {% set archive = tasks | selectattr("archived") | list %}
-{% if archive %}
 <section class="card">
   <h2>Архив</h2>
+  {% if archive %}
   <ul class="events">
     {% for task in archive %}
     <li>
@@ -69,17 +94,30 @@
           архив
           {% if task.assignee %} · {{ task.assignee.display_name }}{% endif %}
           {% if task.due_at %} · до {{ task.due_at.strftime("%Y-%m-%d") }}{% endif %}
+          {% if task.repeat_label() %} · {{ task.repeat_label() }}{% endif %}
         </span>
       </div>
+      {% if is_admin %}
+      <div class="actions">
+        <form method="post" action="/web/tasks/{{ task.id }}/remove{% if filter_qs %}?{{ filter_qs }}{% endif %}"
+              onsubmit="return confirm('Удалить задачу из архива?');">
+          <button type="submit" class="ghost">Удалить</button>
+        </form>
+      </div>
+      {% endif %}
     </li>
     {% endfor %}
   </ul>
+  {% else %}
+  <p class="empty">{% if scope == 'archive' and who == 'all' and not high %}Архив пуст.{% else %}В архиве ничего не нашлось.{% endif %}</p>
+  {% endif %}
 </section>
 {% endif %}
 
-<section class="card">
-  <h2>Новая задача</h2>
-  <form method="post" action="/web/tasks" class="stack">
+<section class="card composer">
+  <details {% if error in ["Нужно название задачи", "Неизвестная важность", "Такого человека нет", "Неправильная дата", "Выберите дни повтора"] %}open{% endif %}>
+    <summary>Новая задача</summary>
+  <form method="post" action="/web/tasks{% if filter_qs %}?{{ filter_qs }}{% endif %}" class="stack">
     <label>Название
       <input name="title" required maxlength="200" placeholder="Вынести мусор">
     </label>
@@ -107,10 +145,27 @@
       <input type="checkbox" name="needs_control" value="1">
       Контролировать
     </label>
+    <label>Повтор
+      <select name="repeat_rule">
+        <option value="">не повторять</option>
+        <option value="daily">каждый день</option>
+        <option value="weekly">по дням</option>
+      </select>
+    </label>
+    <div class="actions">
+      <label class="check"><input type="checkbox" name="mon" value="1"> Пн</label>
+      <label class="check"><input type="checkbox" name="tue" value="1"> Вт</label>
+      <label class="check"><input type="checkbox" name="wed" value="1"> Ср</label>
+      <label class="check"><input type="checkbox" name="thu" value="1"> Чт</label>
+      <label class="check"><input type="checkbox" name="fri" value="1"> Пт</label>
+      <label class="check"><input type="checkbox" name="sat" value="1"> Сб</label>
+      <label class="check"><input type="checkbox" name="sun" value="1"> Вс</label>
+    </div>
     <label>Заметка
       <input name="description" maxlength="500" placeholder="необязательно">
     </label>
     <button type="submit">Добавить</button>
   </form>
+  </details>
 </section>
 {% endblock %}

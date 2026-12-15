@@ -23,7 +23,7 @@ class HubPingWorker(
         }
         if (online && app.session.isLoggedIn) {
             runCatching { ArrivalPoller.poll(app) }
-            runCatching { TaskPoller.poll(app) }
+            runCatching { HomeWidget.sync(app) }
             runCatching { ReminderPoller.poll(app) }
             runCatching { NoticePoller.poll(app) }
         }

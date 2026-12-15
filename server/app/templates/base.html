@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GorHomeHub — {% block title %}{{ household.name }}{% endblock %}</title>
-  <link rel="stylesheet" href="/static/style.css?v=cal1">
+  <link rel="stylesheet" href="/static/style.css?v=pastel1">
 </head>
 <body>
   <header class="top">
@@ -21,6 +21,7 @@
       {% endif %}
     </div>
     <nav class="tabs" aria-label="Разделы">
+      <a href="/tv" class="tab {% if tab == 'tv' %}is-active{% endif %}">Доска</a>
       <a href="/dela" class="tab {% if tab == 'tasks' %}is-active{% endif %}">Задачи</a>
       <a href="/calendar" class="tab {% if tab == 'calendar' %}is-active{% endif %}">Календарь</a>
       <a href="/home" class="tab {% if tab == 'home' %}is-active{% endif %}">Кто дома</a>

@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import CalendarEvent, EventKind, Household
+from app.models import CalendarEvent, EventKind, Household, User
 from app.seed import seed_default_household
 
 router = APIRouter(prefix="/events", tags=["events"])
@@ -16,6 +16,8 @@ class EventIn(BaseModel):
     start_date: date
     notes: str | None = None
     household_id: int | None = None
+    kind: str = "other"
+    person_id: int | None = None
 
 
 class EventOut(BaseModel):
@@ -80,14 +82,20 @@ def create_event(body: EventIn, db: Session = Depends(get_db)) -> EventOut:
     )
     if household is None:
         raise HTTPException(status_code=404, detail="Household not found")
+    birthday = body.kind.strip().lower() == EventKind.birthday.value
+    person_id = body.person_id
+    if person_id is not None:
+        person = db.get(User, person_id)
+        if person is None or person.household_id != household.id:
+            raise HTTPException(status_code=400, detail="Такого человека нет")
     event = CalendarEvent(
         household_id=household.id,
         title=body.title.strip(),
-        kind=EventKind.other.value,
+        kind=EventKind.birthday.value if birthday else EventKind.other.value,
         start_date=body.start_date,
         end_date=None,
-        yearly=False,
-        person_id=None,
+        yearly=birthday,
+        person_id=person_id,
         notes=(body.notes or "").strip() or None,
     )
     db.add(event)

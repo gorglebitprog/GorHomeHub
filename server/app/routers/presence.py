@@ -13,6 +13,13 @@ from app.settings_store import get_router_config
 
 log = logging.getLogger("gorhomehub.presence")
 router = APIRouter(prefix="/presence", tags=["presence"])
+FEED_PAGE = 50
+
+
+def _page_last_id(rows: list, table_max: int) -> int:
+    if len(rows) >= FEED_PAGE:
+        return int(rows[-1].id)
+    return int(table_max or 0)
 
 
 class MemberPresence(BaseModel):
@@ -60,10 +67,10 @@ def list_arrivals(after_id: int = 0, db: Session = Depends(get_db)) -> ArrivalsO
         db.query(ArrivalEvent)
         .filter(ArrivalEvent.id > after_id)
         .order_by(ArrivalEvent.id)
-        .limit(50)
+        .limit(FEED_PAGE)
         .all()
     )
-    last = db.query(func.max(ArrivalEvent.id)).scalar() or 0
+    last = _page_last_id(rows, db.query(func.max(ArrivalEvent.id)).scalar() or 0)
     return ArrivalsOut(
         items=[
             ArrivalOut(

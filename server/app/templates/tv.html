@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="30">
+  <title>{{ household.name }} — доска</title>
+  <link rel="stylesheet" href="/static/style.css?v=board1">
+</head>
+<body class="board-page">
+  <div class="board">
+    <header class="board-head">
+      <div>
+        <p class="eyebrow">Доска</p>
+        <h1>{{ household.name }}</h1>
+        <a class="board-link" href="/dela">К задачам</a>
+      </div>
+      <div class="board-clock">
+        <strong id="clock">{{ board.clock }}</strong>
+        <span>{{ board.weekday }}, {{ board.date_line }}</span>
+      </div>
+    </header>
+
+    <div class="board-grid">
+      <section class="board-card" aria-label="Кто дома">
+        <h2>Кто дома <em>{{ board.home_count }}</em></h2>
+        {% if board.members %}
+        <ul class="board-people">
+          {% for member in board.members %}
+          <li class="{% if not member.home %}is-away{% endif %}">
+            <span class="avatar {% if member.home %}is-home{% endif %}">{{ member.display_name[:1] }}</span>
+            <div>
+              <span class="who-name">{{ member.display_name }}</span>
+              <span class="who-state">{% if member.home %}дома{% elif not member.wifi_mac %}нет MAC{% else %}не в Wi‑Fi{% endif %}</span>
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="empty">В семье пока никого.</p>
+        {% endif %}
+      </section>
+
+      <section class="board-card tasks" aria-label="Задачи">
+        <h2>Сделать <em>{{ board.tasks|length }}{% if board.task_more %}+{% endif %}</em></h2>
+        {% if board.tasks %}
+        <ul class="board-tasks">
+          {% for task in board.tasks %}
+          <li>
+            <span class="mark {{ task.importance }}"></span>
+            <div>
+              <strong>{{ task.title }}</strong>
+              <span>{{ task.meta }}</span>
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% if board.task_more %}
+        <p class="board-more">Ещё {{ board.task_more }} в списке задач</p>
+        {% endif %}
+        {% else %}
+        <p class="empty">Открытых задач нет.</p>
+        {% endif %}
+      </section>
+
+      <section class="board-card" aria-label="Сегодня">
+        <h2>Сегодня</h2>
+        <p class="day-num">{{ board.day_num }}</p>
+        <p class="day-week">{{ board.weekday }}</p>
+        {% if board.events %}
+        <ul class="board-events">
+          {% for event in board.events %}
+          <li>
+            <strong>{{ event.title }}</strong>
+            {% if event.notes %}<span>{{ event.notes }}</span>{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="empty">В календаре на сегодня пусто.</p>
+        {% endif %}
+        {% if board.birthday %}
+        <div class="birthday">
+          <strong>{{ board.birthday.title }}</strong>
+          <span>{{ board.birthday.when }}</span>
+        </div>
+        {% endif %}
+      </section>
+    </div>
+  </div>
+  <script>
+    function tick() {
+      var node = document.getElementById("clock");
+      if (!node) return;
+      var now = new Date();
+      var hours = String(now.getHours()).padStart(2, "0");
+      var minutes = String(now.getMinutes()).padStart(2, "0");
+      node.textContent = hours + ":" + minutes;
+    }
+    tick();
+    setInterval(tick, 10000);
+  </script>
+</body>
+</html>

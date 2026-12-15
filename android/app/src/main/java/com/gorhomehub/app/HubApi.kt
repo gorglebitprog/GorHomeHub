@@ -114,6 +114,8 @@ data class TaskDto(
     val status: String,
     val importance: String = "normal",
     val needs_control: Boolean = false,
+    val repeat_rule: String = "",
+    val repeat_days: String = "",
     val archived: Boolean = false,
     val due_at: String? = null,
     val created_at: String = "",
@@ -128,6 +130,8 @@ data class TaskCreateBody(
     val due_at: String? = null,
     val importance: String = "normal",
     val needs_control: Boolean = false,
+    val repeat_rule: String = "",
+    val repeat_days: String = "",
 )
 
 @Serializable
@@ -135,6 +139,8 @@ data class EventCreateBody(
     val title: String,
     val start_date: String,
     val notes: String? = null,
+    val kind: String = "other",
+    val person_id: Int? = null,
 )
 
 @Serializable
@@ -177,7 +183,9 @@ data class ErrorBody(
     val detail: String? = null,
 )
 
-class ApiException(message: String) : Exception(message)
+const val FEED_PAGE = 50
+
+class ApiException(message: String, val code: Int = 0) : Exception(message)
 
 class HubOfflineException : IOException("дом спит")
 
@@ -405,17 +413,33 @@ class HubApi(private val session: SessionStore) {
         dueAt: String?,
         importance: String = "normal",
         needsControl: Boolean = false,
+        repeatRule: String = "",
+        repeatDays: String = "",
     ): TaskDto {
         val body = json.encodeToString(
-            TaskCreateBody(title, description, assigneeId, dueAt, importance, needsControl),
+            TaskCreateBody(title, description, assigneeId, dueAt, importance, needsControl, repeatRule, repeatDays),
         )
         return parse { base ->
             request(base, "/tasks", body.toRequestBody(media), "POST")
         }
     }
 
-    fun createEvent(title: String, startDate: String, notes: String?): EventDto {
-        val body = json.encodeToString(EventCreateBody(title, startDate, notes))
+    fun createEvent(
+        title: String,
+        startDate: String,
+        notes: String?,
+        birthday: Boolean = false,
+        personId: Int? = null,
+    ): EventDto {
+        val body = json.encodeToString(
+            EventCreateBody(
+                title,
+                startDate,
+                notes,
+                kind = if (birthday) "birthday" else "other",
+                person_id = personId,
+            ),
+        )
         return parse { base ->
             request(base, "/events", body.toRequestBody(media), "POST")
         }
@@ -425,6 +449,16 @@ class HubApi(private val session: SessionStore) {
         parse<StatusDto> { base ->
             Request.Builder()
                 .url("$base/events/$eventId")
+                .delete()
+                .header("Authorization", "Bearer ${session.token}")
+                .build()
+        }
+    }
+
+    fun deleteTask(taskId: Int) {
+        parse<StatusDto> { base ->
+            Request.Builder()
+                .url("$base/tasks/$taskId")
                 .delete()
                 .header("Authorization", "Bearer ${session.token}")
                 .build()
@@ -470,7 +504,7 @@ class HubApi(private val session: SessionStore) {
             val raw = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 val detail = runCatching { json.decodeFromString<ErrorBody>(raw).detail }.getOrNull()
-                throw ApiException(detail ?: "Ошибка ${response.code}")
+                throw ApiException(detail ?: "Ошибка ${response.code}", response.code)
             }
             return json.decodeFromString(raw)
         }

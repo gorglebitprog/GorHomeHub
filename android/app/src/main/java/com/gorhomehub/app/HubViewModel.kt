@@ -48,6 +48,12 @@ data class HubUiState(
     val taskNote: String = "",
     val taskImportance: String = "normal",
     val taskNeedsControl: Boolean = false,
+    val taskRepeat: String = "",
+    val taskRepeatDays: String = "",
+    val taskComposerOpen: Boolean = false,
+    val taskScope: String = "active",
+    val taskWho: String = "all",
+    val taskHighOnly: Boolean = false,
     val userId: Int = 0,
     val calYear: Int = 0,
     val calMonth: Int = 0,
@@ -55,6 +61,8 @@ data class HubUiState(
     val eventTitle: String = "",
     val eventDate: String = "",
     val eventNote: String = "",
+    val eventBirthday: Boolean = false,
+    val eventPersonId: Int? = null,
     val tab: String = "tasks",
     val settingsSaved: Boolean = false,
     val hubSleeping: Boolean = false,
@@ -78,6 +86,7 @@ data class HubUiState(
     val accountLogin: String = "",
     val accountPassword: String = "",
     val tailscaleUrl: String = "",
+    val outboxError: String? = null,
     val editUserId: Int? = null,
     val editName: String = "",
     val editLogin: String = "",
@@ -169,6 +178,42 @@ class HubViewModel(
 
     fun onTaskNeedsControl(value: Boolean) {
         state = state.copy(taskNeedsControl = value)
+    }
+
+    fun onTaskRepeat(value: String) {
+        state = state.copy(taskRepeat = value)
+    }
+
+    fun toggleTaskComposer() {
+        state = state.copy(taskComposerOpen = !state.taskComposerOpen)
+    }
+
+    fun toggleRepeatDay(day: Int) {
+        val current = state.taskRepeatDays.split(",").filter { it.isNotBlank() }.toMutableSet()
+        val key = day.toString()
+        if (!current.add(key)) current.remove(key)
+        val days = current.mapNotNull { it.toIntOrNull() }.sorted().joinToString(",")
+        state = state.copy(taskRepeat = "weekly", taskRepeatDays = days)
+    }
+
+    fun onEventBirthday(value: Boolean) {
+        state = state.copy(eventBirthday = value)
+    }
+
+    fun onEventPerson(id: Int?) {
+        state = state.copy(eventPersonId = id)
+    }
+
+    fun onTaskScope(value: String) {
+        state = state.copy(taskScope = value)
+    }
+
+    fun onTaskWho(value: String) {
+        state = state.copy(taskWho = value)
+    }
+
+    fun onTaskHighOnly(value: Boolean) {
+        state = state.copy(taskHighOnly = value)
     }
 
     fun onEventTitle(value: String) {
@@ -274,6 +319,7 @@ class HubViewModel(
         outbox.clear()
         PresenceWatchService.stop(app)
         session.clearSession()
+        HomeWidget.show(app, loggedIn = false, userId = 0, tasks = emptyList())
         state = HubUiState(
             homeUrl = session.homeUrl,
             remoteUrl = session.remoteUrl,
@@ -309,19 +355,42 @@ class HubViewModel(
             return
         }
         val hadPending = outbox.list().isNotEmpty()
-        if (hadPending) {
+        val outcome = if (hadPending) {
             withContext(Dispatchers.IO) { outbox.flush(api) }
+        } else {
+            FlushOutcome()
         }
-        val stillPending = outbox.list().isNotEmpty()
-        if (stillPending) {
+        if (outcome.offline) {
             state = state.copy(hubSleeping = true, loading = false, pendingCount = outbox.list().size)
             publishOutbox()
             return
         }
+        if (outcome.rejected != null) {
+            state = state.copy(
+                hubSleeping = false,
+                loading = false,
+                pendingCount = outbox.list().size,
+                outboxError = outcome.rejected,
+                tasks = mergeTasks(state.tasks.filter { it.id > 0 }),
+                events = mergeEvents(state.events.filter { it.id > 0 }),
+            )
+            return
+        }
         if (state.hubSleeping || hadPending) {
-            state = state.copy(hubSleeping = false, error = null, pendingCount = 0)
+            state = state.copy(hubSleeping = false, error = null, outboxError = null, pendingCount = 0)
             refresh()
         }
+    }
+
+    fun discardOutboxHead() {
+        val head = outbox.list().firstOrNull() ?: return
+        outbox.remove(head.localId)
+        state = state.copy(
+            outboxError = null,
+            pendingCount = outbox.list().size,
+            tasks = mergeTasks(state.tasks.filter { it.id > 0 }),
+            events = mergeEvents(state.events.filter { it.id > 0 }),
+        )
     }
 
     fun refresh() {
@@ -358,6 +427,7 @@ class HubViewModel(
             }.onSuccess { pack ->
                 markHub(online = true)
                 TaskPoller.consider(app, pack.tasks)
+                HomeWidget.show(app, loggedIn = true, userId = session.userId, tasks = pack.tasks)
                 session.adminUser = pack.isAdmin
                 session.familyAllowed = pack.canSeeFamily
                 val me = pack.users.find { it.id == session.userId }
@@ -408,6 +478,37 @@ class HubViewModel(
 
     fun archiveTask(task: TaskDto) {
         changeStatus(task, "done", Outbox.TASK_DONE, openOnly = false)
+    }
+
+    fun deleteTask(task: TaskDto) {
+        if (!task.archived) return
+        if (task.id > 0 && !state.isAdmin) return
+        if (task.id < 0) {
+            val localId = -task.id
+            outbox.list().filter { it.localId == localId || it.taskLocalId == localId }.forEach {
+                outbox.remove(it.localId)
+            }
+            publishOutbox(sleeping = state.hubSleeping)
+            return
+        }
+        viewModelScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) { api.deleteTask(task.id) }
+            }.onSuccess {
+                state = state.copy(
+                    tasks = mergeTasks(state.tasks.filter { it.id > 0 && it.id != task.id }),
+                    pendingCount = outbox.list().size,
+                    routeLabel = session.routeLabel(),
+                )
+            }.onFailure { err ->
+                if (isOffline(err)) {
+                    outbox.add(OutboxEntry(localId = outbox.nextId(), kind = Outbox.TASK_DELETE, taskId = task.id))
+                    rememberOffline()
+                } else {
+                    state = state.copy(error = human(err))
+                }
+            }
+        }
     }
 
     fun remind(task: TaskDto) {
@@ -470,11 +571,17 @@ class HubViewModel(
         val due = state.taskDue.trim().ifBlank { null }?.let { "${it}T00:00:00" }
         val importance = state.taskImportance
         val needsControl = state.taskNeedsControl
+        val repeat = state.taskRepeat
+        val repeatDays = state.taskRepeatDays
+        if (repeat == "weekly" && repeatDays.isBlank()) {
+            state = state.copy(error = "Выберите дни повтора")
+            return
+        }
         viewModelScope.launch {
             state = state.copy(loading = true, error = null)
             runCatching {
                 withContext(Dispatchers.IO) {
-                    api.createTask(title, note, assignee, due, importance, needsControl)
+                    api.createTask(title, note, assignee, due, importance, needsControl, repeat, repeatDays)
                 }
             }.onSuccess { created ->
                 session.rememberTasks(listOf(created.id))
@@ -486,6 +593,9 @@ class HubViewModel(
                     taskAssigneeId = null,
                     taskImportance = "normal",
                     taskNeedsControl = false,
+                    taskRepeat = "",
+                    taskRepeatDays = "",
+                    taskComposerOpen = false,
                     tasks = sortTasks(listOf(created) + state.tasks),
                     routeLabel = session.routeLabel(),
                 )
@@ -502,6 +612,8 @@ class HubViewModel(
                             dueAt = due,
                             importance = importance,
                             needsControl = needsControl,
+                            repeatRule = repeat,
+                            repeatDays = repeatDays,
                         ),
                     )
                     state = state.copy(
@@ -511,6 +623,9 @@ class HubViewModel(
                         taskAssigneeId = null,
                         taskImportance = "normal",
                         taskNeedsControl = false,
+                        taskRepeat = "",
+                        taskRepeatDays = "",
+                        taskComposerOpen = false,
                         loading = false,
                     )
                     rememberOffline()
@@ -533,16 +648,20 @@ class HubViewModel(
             return
         }
         val notes = state.eventNote.trim().ifBlank { null }
+        val birthday = state.eventBirthday
+        val personId = state.eventPersonId
         viewModelScope.launch {
             state = state.copy(loading = true, error = null)
             runCatching {
-                withContext(Dispatchers.IO) { api.createEvent(title, date, notes) }
+                withContext(Dispatchers.IO) { api.createEvent(title, date, notes, birthday, personId) }
             }.onSuccess { created ->
                 pickDay(date)
                 state = state.copy(
                     loading = false,
                     eventTitle = "",
                     eventNote = "",
+                    eventBirthday = false,
+                    eventPersonId = null,
                     events = (state.events.filter { it.id != created.id } + created)
                         .sortedWith(compareBy({ it.start_date }, { it.id })),
                     routeLabel = session.routeLabel(),
@@ -557,10 +676,18 @@ class HubViewModel(
                             title = title,
                             startDate = date,
                             notes = notes,
+                            yearly = birthday,
+                            personId = personId,
                         ),
                     )
                     pickDay(date)
-                    state = state.copy(eventTitle = "", eventNote = "", loading = false)
+                    state = state.copy(
+                        eventTitle = "",
+                        eventNote = "",
+                        eventBirthday = false,
+                        eventPersonId = null,
+                        loading = false,
+                    )
                     rememberOffline()
                 } else {
                     state = state.copy(loading = false, error = human(err))
@@ -616,9 +743,10 @@ class HubViewModel(
     }
 
     private fun mergeTasks(remote: List<TaskDto>): List<TaskDto> {
+        val dropped = outbox.pendingServerTaskDeletes()
         val done = outbox.pendingServerTaskDones()
         val review = outbox.pendingServerTaskReviews()
-        val adjusted = remote.map {
+        val adjusted = remote.filter { it.id !in dropped }.map {
             when {
                 it.id in done -> it.copy(status = "done", archived = true)
                 it.id in review -> it.copy(status = "review", archived = false)

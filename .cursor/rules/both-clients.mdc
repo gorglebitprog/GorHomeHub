@@ -1,0 +1,14 @@
+---
+description: Keep Android and web clients in sync unless the user says otherwise
+alwaysApply: true
+---
+
+# Both clients
+
+GorHomeHub has two clients of the same hub: the Android app (`android/`) and the web UI (`server/app/templates/`, `server/app/web.py`, `server/app/static/`).
+
+When a change is visible to a person — screens, actions, filters, permissions, labels, empty states, task flow — put it in both clients in the same change.
+
+Skip the other client only when the user explicitly says so in this request (for example «только андроид» or «только сайт»).
+
+Server-only work stays on the server: database, auth, presence polling, APK publishing. Do not invent a second UI for that.

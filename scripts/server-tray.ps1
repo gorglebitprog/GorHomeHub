@@ -118,19 +118,9 @@ try {
 
     [HubLog]::Open($Log)
     $script:Stopping = $false
+    $script:Restarting = $false
 
-    $listener = Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue |
-        Select-Object -First 1
-    if ($listener) {
-        $owner = Get-CimInstance Win32_Process -Filter "ProcessId=$($listener.OwningProcess)"
-        $adopt = $owner
-        if ($owner.ParentProcessId) {
-            $parent = Get-CimInstance Win32_Process -Filter "ProcessId=$($owner.ParentProcessId)" -ErrorAction SilentlyContinue
-            if ($parent -and $parent.Name -eq "python.exe") { $adopt = $parent }
-        }
-        $script:proc = Get-Process -Id $adopt.ProcessId -ErrorAction SilentlyContinue
-        Write-Log ("---- " + (Get-Date -Format "yyyy-MM-dd HH:mm:ss") + " attached pid $($adopt.ProcessId) ----")
-    } else {
+    function Start-HubServer {
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         $psi.FileName = $Python
         $psi.Arguments = "-m uvicorn app.main:app --host 0.0.0.0 --port 8000"
@@ -149,6 +139,21 @@ try {
         $script:proc.BeginOutputReadLine()
         $script:proc.BeginErrorReadLine()
         Write-Log ("---- " + (Get-Date -Format "yyyy-MM-dd HH:mm:ss") + " started pid $($script:proc.Id) ----")
+    }
+
+    $listener = Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+    if ($listener) {
+        $owner = Get-CimInstance Win32_Process -Filter "ProcessId=$($listener.OwningProcess)"
+        $adopt = $owner
+        if ($owner.ParentProcessId) {
+            $parent = Get-CimInstance Win32_Process -Filter "ProcessId=$($owner.ParentProcessId)" -ErrorAction SilentlyContinue
+            if ($parent -and $parent.Name -eq "python.exe") { $adopt = $parent }
+        }
+        $script:proc = Get-Process -Id $adopt.ProcessId -ErrorAction SilentlyContinue
+        Write-Log ("---- " + (Get-Date -Format "yyyy-MM-dd HH:mm:ss") + " attached pid $($adopt.ProcessId) ----")
+    } else {
+        Start-HubServer
     }
 
     $notify = New-Object System.Windows.Forms.NotifyIcon
@@ -179,6 +184,31 @@ try {
         if ($script:form) { $script:form.Close() }
     }
 
+    function Restart-Hub {
+        if ($script:Stopping -or $script:Restarting) { return }
+        $script:Restarting = $true
+        try {
+            if ($script:proc -and -not $script:proc.HasExited) {
+                & taskkill.exe /PID $script:proc.Id /T /F | Out-Null
+            }
+            $deadline = (Get-Date).AddSeconds(8)
+            while ((Get-Date) -lt $deadline) {
+                $busy = Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue
+                if (-not $busy) { break }
+                Start-Sleep -Milliseconds 200
+            }
+            Start-HubServer
+            $notify.Text = "GorHomeHub"
+            $notify.ShowBalloonTip(2000, "GorHomeHub", "Сервер перезапущен", "Info")
+        } catch {
+            Write-Log ("ERROR restart " + $_.Exception.Message)
+            $notify.ShowBalloonTip(4000, "GorHomeHub", "Не удалось перезапустить. См. лог", "Error")
+        } finally {
+            $script:Restarting = $false
+        }
+    }
+
+    [void]$menu.Items.Add("Перезагрузить").Add_Click({ Restart-Hub })
     [void]$menu.Items.Add("Остановить").Add_Click({ Stop-Hub })
     $notify.ContextMenuStrip = $menu
     $notify.Add_DoubleClick({ Start-Process "http://127.0.0.1:8000" })
@@ -192,7 +222,7 @@ try {
                 $script:announced = $true
                 $notify.ShowBalloonTip(2500, "GorHomeHub", "Сервер в трее: http://127.0.0.1:8000", "Info")
             }
-            if (-not $script:Stopping -and $script:proc.HasExited) {
+            if (-not $script:Stopping -and -not $script:Restarting -and $script:proc -and $script:proc.HasExited) {
                 $notify.Text = "GorHomeHub stopped"
                 $code = $script:proc.ExitCode
                 $notify.ShowBalloonTip(4000, "GorHomeHub", "Сервер остановился (код $code). См. server\data\server.log", "Error")

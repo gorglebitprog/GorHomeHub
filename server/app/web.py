@@ -38,7 +38,7 @@ from app.models import (
 )
 from app.hotspot import normalize_mac
 from app.routers.events import to_out
-from app.routers.tasks import note_for_author, record_reminder
+from app.routers.tasks import change_task_status, clean_repeat, purge_archived_task, record_reminder, task_readable
 from app.routers.presence import presence as load_presence
 from app.settings_store import get_router_config, get_setting, set_setting
 from app.tailscale import tailscale_ipv4
@@ -68,13 +68,14 @@ def _ctx(
     tasks.sort(key=lambda task: (importance_rank(task.importance), -task.id))
     viewer = getattr(request.state, "user", None)
     viewer_id = viewer.id if viewer is not None else None
-    tasks = [task for task in tasks if task_visible(task.assignee_id, task.created_by_id, viewer_id)]
     events = db.query(CalendarEvent).order_by(CalendarEvent.start_date, CalendarEvent.id).all()
     event_rows = [to_out(item) for item in events]
     ts_ip = tailscale_ipv4()
     current_user = getattr(request.state, "user", None)
     role_rows = db.query(Role).order_by(Role.title).all()
     admin = is_admin(current_user, db)
+    if not admin:
+        tasks = [task for task in tasks if task_visible(task.assignee_id, task.created_by_id, viewer_id)]
     return {
         "request": request,
         "tab": tab,
@@ -172,11 +173,187 @@ def _parse_month(ym: str | None, today: date) -> date:
     return date(today.year, today.month, 1)
 
 
+_MONTHS_GEN = (
+    "января",
+    "февраля",
+    "марта",
+    "апреля",
+    "мая",
+    "июня",
+    "июля",
+    "августа",
+    "сентября",
+    "октября",
+    "ноября",
+    "декабря",
+)
+_WEEKDAYS = (
+    "понедельник",
+    "вторник",
+    "среда",
+    "четверг",
+    "пятница",
+    "суббота",
+    "воскресенье",
+)
+
+
+def _short_day(day: date, today: date) -> str:
+    if day == today:
+        return "сегодня"
+    if day == today + timedelta(days=1):
+        return "завтра"
+    if day < today:
+        return "просрочено"
+    return f"{day.day} {_MONTHS_GEN[day.month - 1]}"
+
+
+def _next_birthday(events, today: date) -> dict | None:
+    best = None
+    for event in events:
+        if event.kind != "birthday":
+            continue
+        start = event.start_date
+        try:
+            occ = start.replace(year=today.year)
+        except ValueError:
+            occ = date(today.year, 2, 28)
+        if occ < today:
+            try:
+                occ = start.replace(year=today.year + 1)
+            except ValueError:
+                occ = date(today.year + 1, 2, 28)
+        delta = (occ - today).days
+        if best is None or delta < best[0]:
+            best = (delta, event.title)
+    if best is None:
+        return None
+    delta, title = best
+    if delta == 0:
+        when = "сегодня"
+    elif delta == 1:
+        when = "завтра"
+    else:
+        when = f"через {delta} дн."
+    return {"title": title, "when": when}
+
+
+def _board_payload(ctx: dict, presence) -> dict:
+    today = date.today()
+    now = datetime.now()
+    open_tasks = [
+        task
+        for task in ctx["tasks"]
+        if not task.archived and task.status not in {TaskStatus.done.value, TaskStatus.confirmed.value}
+    ]
+    open_tasks.sort(
+        key=lambda task: (
+            importance_rank(task.importance),
+            task.due_at.date() if task.due_at is not None else date.max,
+            -task.id,
+        )
+    )
+    shown = []
+    for task in open_tasks[:6]:
+        bits = ["к проверке"] if task.status == TaskStatus.review.value else []
+        bits.append(task.assignee.display_name if task.assignee is not None else "без исполнителя")
+        if task.due_at is not None:
+            bits.append(_short_day(task.due_at.date(), today))
+        repeat = task.repeat_label()
+        if repeat:
+            bits.append(repeat)
+        shown.append(
+            {
+                "title": task.title,
+                "importance": task.importance,
+                "meta": " · ".join(bits),
+            }
+        )
+    members = sorted(presence.members, key=lambda member: (not member.home, member.display_name.lower()))
+    return {
+        "clock": now.strftime("%H:%M"),
+        "weekday": _WEEKDAYS[today.weekday()],
+        "date_line": f"{today.day} {_MONTHS_GEN[today.month - 1]}",
+        "day_num": today.day,
+        "tasks": shown,
+        "task_more": max(0, len(open_tasks) - len(shown)),
+        "events": [event for event in ctx["events"] if _event_covers(event, today) and event.kind != "birthday"],
+        "birthday": _next_birthday(ctx["events"], today),
+        "members": members,
+        "home_count": sum(1 for member in members if member.home),
+    }
+
+
 def _shift_month(base: date, delta: int) -> date:
     month_index = base.month - 1 + delta
     year = base.year + month_index // 12
     month = month_index % 12 + 1
     return date(year, month, 1)
+
+
+def _task_due_date(task) -> date | None:
+    if task.archived or task.due_at is None:
+        return None
+    due = task.due_at
+    return due.date() if isinstance(due, datetime) else due
+
+
+def _task_segments(task, today: date) -> list[tuple[date, date]]:
+    due = _task_due_date(task)
+    if due is None:
+        return []
+    if due >= today:
+        return [(today, due)]
+    return [(today, today), (due, due)]
+
+
+def _task_on_day(task, day: date, today: date) -> bool:
+    return any(start <= day <= end for start, end in _task_segments(task, today))
+
+
+def _ru_task_count(count: int) -> str:
+    tail = count % 10
+    hundred = count % 100
+    if tail == 1 and hundred != 11:
+        word = "задача"
+    elif tail in (2, 3, 4) and hundred not in (12, 13, 14):
+        word = "задачи"
+    else:
+        word = "задач"
+    return f"{count} {word}"
+
+
+def _rail_tone(due: date, day: date) -> str:
+    left = (due - day).days
+    if left <= 0:
+        return "now"
+    if left == 1:
+        return "soon"
+    if left <= 3:
+        return "near"
+    return "far"
+
+
+def _task_marks(tasks, day: date, today: date) -> tuple[list[str], str]:
+    order = {"now": 0, "soon": 1, "near": 2, "far": 3}
+    tones: list[str] = []
+    starting: list[str] = []
+    for task in tasks:
+        due = _task_due_date(task)
+        if due is None:
+            continue
+        if any(start <= day <= end for start, end in _task_segments(task, today)):
+            tones.append(_rail_tone(due, day))
+        if any(start == day for start, end in _task_segments(task, today)):
+            starting.append(task.title)
+    tones.sort(key=lambda tone: order[tone])
+    if len(starting) == 1:
+        label = starting[0]
+    elif starting:
+        label = _ru_task_count(len(starting))
+    else:
+        label = ""
+    return tones, label
 
 
 def _event_covers(event, day: date) -> bool:
@@ -192,6 +369,23 @@ def _event_covers(event, day: date) -> bool:
             last = occ + timedelta(days=(end - start).days)
         return occ <= day <= last
     return start <= day <= end
+
+
+_EVENT_PASTELS = (
+    "#f6d6d6",
+    "#f6e3c4",
+    "#f3efc2",
+    "#d7efd4",
+    "#d4e8f6",
+    "#e4d8f6",
+    "#f6d6ea",
+    "#d8f0ea",
+)
+
+
+def _event_color(event_id: int) -> str:
+    size = len(_EVENT_PASTELS)
+    return _EVENT_PASTELS[event_id % size]
 
 
 def _fill_calendar(ctx: dict, ym: str | None, day: str | None) -> dict:
@@ -212,6 +406,7 @@ def _fill_calendar(ctx: dict, ym: str | None, day: str | None) -> dict:
         days = []
         for cell in week:
             hits = [event for event in ctx["events"] if _event_covers(event, cell)]
+            tones, label = _task_marks(ctx["tasks"], cell, today)
             days.append(
                 {
                     "iso": cell.isoformat(),
@@ -220,6 +415,9 @@ def _fill_calendar(ctx: dict, ym: str | None, day: str | None) -> dict:
                     "today": cell == today,
                     "picked": cell == picked,
                     "events": hits,
+                    "event_color": _event_color(hits[0].id) if hits else "",
+                    "rail_tones": tones,
+                    "task_label": label,
                 }
             )
         weeks.append(days)
@@ -235,6 +433,7 @@ def _fill_calendar(ctx: dict, ym: str | None, day: str | None) -> dict:
     ctx["form_date"] = picked.isoformat()
     ctx["form_date_label"] = f"{picked.day} {_RU_MONTHS_GEN[picked.month - 1]} {picked.year}"
     ctx["day_events"] = [event for event in ctx["events"] if _event_covers(event, picked)]
+    ctx["day_tasks"] = [task for task in ctx["tasks"] if _task_on_day(task, picked, today)]
     return ctx
 
 
@@ -573,19 +772,27 @@ def add_task(
     due_at: str = Form(""),
     importance: str = Form(TaskImportance.normal.value),
     needs_control: str = Form(""),
+    repeat_rule: str = Form(""),
+    mon: str = Form(""),
+    tue: str = Form(""),
+    wed: str = Form(""),
+    thu: str = Form(""),
+    fri: str = Form(""),
+    sat: str = Form(""),
+    sun: str = Form(""),
     db: Session = Depends(get_db),
 ):
     title = title.strip()
     if not title:
-        return _render(request, db, "tasks", "Нужно название задачи")
+        return RedirectResponse(_dela_back(request, error="Нужно название задачи"), status_code=303)
     if importance not in IMPORTANCE_LABELS:
-        return _render(request, db, "tasks", "Неизвестная важность")
+        return RedirectResponse(_dela_back(request, error="Неизвестная важность"), status_code=303)
     household = seed_default_household(db)
     assigned = int(assignee_id) if assignee_id else None
     if assigned is not None:
         person = db.get(User, assigned)
         if person is None:
-            return _render(request, db, "tasks", "Такого человека нет")
+            return RedirectResponse(_dela_back(request, error="Такого человека нет"), status_code=303)
     if status not in {s.value for s in TaskStatus}:
         status = TaskStatus.open.value
     parsed_due = None
@@ -596,8 +803,13 @@ def add_task(
             try:
                 parsed_due = datetime.combine(date.fromisoformat(due_at), datetime.min.time())
             except ValueError:
-                return _render(request, db, "tasks", "Неправильная дата")
+                return RedirectResponse(_dela_back(request, error="Неправильная дата"), status_code=303)
     actor = getattr(request.state, "user", None)
+    flags = (mon, tue, wed, thu, fri, sat, sun)
+    repeat_days = ",".join(str(index) for index, flag in enumerate(flags, start=1) if flag == "1")
+    rule, days = clean_repeat(repeat_rule, repeat_days)
+    if repeat_rule.strip().lower() == "weekly" and not days:
+        return RedirectResponse(_dela_back(request, error="Выберите дни повтора"), status_code=303)
     task = Task(
         household_id=household.id,
         title=title,
@@ -608,10 +820,12 @@ def add_task(
         due_at=parsed_due,
         importance=importance,
         needs_control=needs_control == "1",
+        repeat_rule=rule,
+        repeat_days=days,
     )
     db.add(task)
     db.commit()
-    return RedirectResponse("/dela?ok=Задача добавлена", status_code=303)
+    return RedirectResponse(_dela_back(request, ok="Задача добавлена"), status_code=303)
 
 
 @router.post("/web/tasks/{task_id}/status")
@@ -623,31 +837,25 @@ def set_task_status(
 ):
     task = db.get(Task, task_id)
     if task is None:
-        return RedirectResponse("/dela?error=task не найден", status_code=303)
+        return RedirectResponse(_dela_back(request, error="task не найден"), status_code=303)
     if status not in {s.value for s in TaskStatus}:
-        return RedirectResponse("/dela?error=Неизвестный status", status_code=303)
+        return RedirectResponse(_dela_back(request, error="Неизвестный status"), status_code=303)
     actor = getattr(request.state, "user", None)
-    error = task.status_change_error(actor.id if actor is not None else None, status)
+    error = change_task_status(db, task, actor, status)
     if error:
-        return RedirectResponse(f"/dela?error={quote(error)}", status_code=303)
-    task.apply_status(status)
-    note_for_author(
-        db,
-        task,
-        actor.id if actor is not None else None,
-        actor.display_name if actor is not None else "",
-        status,
-    )
+        return RedirectResponse(_dela_back(request, error=error), status_code=303)
     db.commit()
-    return RedirectResponse("/dela?ok=Статус обновлён", status_code=303)
+    return RedirectResponse(_dela_back(request, ok="Статус обновлён"), status_code=303)
 
 
 @router.post("/web/tasks/{task_id}/remind")
 def remind_task_web(task_id: int, request: Request, db: Session = Depends(get_db)):
     task = db.get(Task, task_id)
     if task is None:
-        return RedirectResponse("/dela?error=task не найден", status_code=303)
+        return RedirectResponse(_dela_back(request, error="task не найден"), status_code=303)
     actor = getattr(request.state, "user", None)
+    if not task_readable(db, task, actor):
+        return RedirectResponse(_dela_back(request, error="Эту задачу нельзя изменить"), status_code=303)
     result = record_reminder(
         db,
         task,
@@ -655,8 +863,8 @@ def remind_task_web(task_id: int, request: Request, db: Session = Depends(get_db
         actor.display_name if actor is not None else "",
     )
     if isinstance(result, str):
-        return RedirectResponse(f"/dela?error={quote(result)}", status_code=303)
-    return RedirectResponse("/dela?ok=Напоминание отправлено", status_code=303)
+        return RedirectResponse(_dela_back(request, error=result), status_code=303)
+    return RedirectResponse(_dela_back(request, ok="Напоминание отправлено"), status_code=303)
 
 
 @router.get("/edit/users/{user_id}", response_class=HTMLResponse)
@@ -731,8 +939,9 @@ def delete_user(user_id: int, request: Request, db: Session = Depends(get_db)):
 @router.get("/edit/tasks/{task_id}", response_class=HTMLResponse)
 def edit_task_page(task_id: int, request: Request, db: Session = Depends(get_db)):
     row = db.get(Task, task_id)
-    if row is None:
-        return RedirectResponse("/?error=task не найден", status_code=303)
+    actor = getattr(request.state, "user", None)
+    if row is None or not task_readable(db, row, actor):
+        return RedirectResponse("/?error=Эту задачу нельзя открыть", status_code=303)
     return _edit(request, db, "edit_task.html", row)
 
 
@@ -750,8 +959,9 @@ def save_task(
     db: Session = Depends(get_db),
 ):
     row = db.get(Task, task_id)
-    if row is None:
-        return RedirectResponse("/?error=task не найден", status_code=303)
+    actor = getattr(request.state, "user", None)
+    if row is None or not task_readable(db, row, actor):
+        return RedirectResponse("/?error=Эту задачу нельзя изменить", status_code=303)
     title = title.strip()
     if not title:
         return _edit(request, db, "edit_task.html", row, "У task нужен title")
@@ -773,22 +983,98 @@ def save_task(
     row.title = title
     row.description = description.strip() or None
     row.assignee_id = assigned
-    row.apply_status(status)
     row.due_at = parsed_due
     row.importance = importance
     row.needs_control = needs_control == "1"
+    if status != row.status:
+        error = change_task_status(db, row, actor, status)
+        if error:
+            db.rollback()
+            return _edit(request, db, "edit_task.html", row, error)
+    row.updated_at = datetime.now(timezone.utc)
     db.commit()
     return RedirectResponse("/?ok=task сохранён", status_code=303)
 
 
+@router.post("/web/tasks/{task_id}/remove")
+def remove_archived_task(task_id: int, request: Request, db: Session = Depends(get_db)):
+    task = db.get(Task, task_id)
+    if task is None:
+        return RedirectResponse(_dela_back(request, error="task не найден"), status_code=303)
+    actor = getattr(request.state, "user", None)
+    error = purge_archived_task(db, task, actor)
+    if error:
+        return RedirectResponse(_dela_back(request, error=error), status_code=303)
+    return RedirectResponse(_dela_back(request, ok="Задача удалена"), status_code=303)
+
+
 @router.post("/web/tasks/{task_id}/delete")
-def delete_task(task_id: int, db: Session = Depends(get_db)):
+def delete_task(task_id: int, request: Request, db: Session = Depends(get_db)):
     row = db.get(Task, task_id)
     if row is None:
         return RedirectResponse("/?error=task не найден", status_code=303)
-    row.apply_status(TaskStatus.done.value)
+    actor = getattr(request.state, "user", None)
+    error = change_task_status(db, row, actor, TaskStatus.done.value)
+    if error:
+        return RedirectResponse(f"/?error={quote(error)}", status_code=303)
     db.commit()
     return RedirectResponse("/?ok=Задача в архиве", status_code=303)
+
+
+_TASK_SCOPES = {"active", "archive", "all"}
+_TASK_WHOS = {"all", "mine", "author"}
+
+
+def _task_view(scope: str | None, who: str | None, high: str | None) -> tuple[str, str, bool]:
+    return (
+        scope if scope in _TASK_SCOPES else "active",
+        who if who in _TASK_WHOS else "all",
+        high == "1",
+    )
+
+
+def _tasks_query(scope: str, who: str, high: bool) -> str:
+    parts: list[str] = []
+    if scope != "active":
+        parts.append(f"scope={scope}")
+    if who != "all":
+        parts.append(f"who={who}")
+    if high:
+        parts.append("high=1")
+    return "&".join(parts)
+
+
+def _filter_href(base: tuple[str, str, bool], **over) -> str:
+    scope, who, high = base
+    if "scope" in over:
+        scope = over["scope"]
+    if "who" in over:
+        who = over["who"]
+    if "high" in over:
+        high = bool(over["high"])
+    query = _tasks_query(scope, who, high)
+    if not query:
+        return "/dela"
+    return "/dela?" + query
+
+
+def _dela_back(request: Request, ok: str | None = None, error: str | None = None) -> str:
+    scope, who, high = _task_view(
+        request.query_params.get("scope"),
+        request.query_params.get("who"),
+        request.query_params.get("high"),
+    )
+    parts: list[str] = []
+    filters = _tasks_query(scope, who, high)
+    if filters:
+        parts.append(filters)
+    if ok:
+        parts.append(f"ok={quote(ok)}")
+    if error:
+        parts.append(f"error={quote(error)}")
+    if not parts:
+        return "/dela"
+    return "/dela?" + "&".join(parts)
 
 
 @router.get("/dela", response_class=HTMLResponse)
@@ -796,9 +1082,35 @@ def tasks_page(
     request: Request,
     error: str | None = None,
     ok: str | None = None,
+    scope: str = "active",
+    who: str = "all",
+    high: str = "",
     db: Session = Depends(get_db),
 ):
-    return _render(request, db, "tasks", error, ok)
+    ctx = _ctx(request, db, "tasks", error, ok)
+    scope, who, high_on = _task_view(scope, who, high)
+    user = ctx["current_user"]
+    user_id = user.id if user is not None else None
+    picked = []
+    for task in ctx["tasks"]:
+        if high_on and task.importance != "high":
+            continue
+        if who == "mine" and task.assignee_id != user_id:
+            continue
+        if who == "author" and task.created_by_id != user_id:
+            continue
+        if scope == "active" and task.archived:
+            continue
+        if scope == "archive" and not task.archived:
+            continue
+        picked.append(task)
+    ctx["tasks"] = picked
+    ctx["scope"] = scope
+    ctx["who"] = who
+    ctx["high"] = high_on
+    ctx["filter_qs"] = _tasks_query(scope, who, high_on)
+    ctx["filter_href"] = lambda **kw: _filter_href((scope, who, high_on), **kw)
+    return templates.TemplateResponse("tasks.html", ctx)
 
 
 @router.get("/calendar", response_class=HTMLResponse)
@@ -813,6 +1125,15 @@ def calendar_page(
     ctx = _ctx(request, db, "calendar", error, ok)
     _fill_calendar(ctx, ym, day)
     return templates.TemplateResponse("calendar.html", ctx)
+
+
+@router.get("/tv", response_class=HTMLResponse)
+def tv_board(request: Request, db: Session = Depends(get_db)):
+    ctx = _ctx(request, db, "tv")
+    presence = load_presence(db)
+    ctx["presence"] = presence
+    ctx["board"] = _board_payload(ctx, presence)
+    return templates.TemplateResponse("tv.html", ctx)
 
 
 @router.get("/home", response_class=HTMLResponse)
@@ -886,6 +1207,8 @@ def add_event(
     title: str = Form(),
     start_date: str = Form(),
     notes: str = Form(""),
+    birthday: str = Form(""),
+    person_id: str = Form(""),
     db: Session = Depends(get_db),
 ):
     try:
@@ -893,14 +1216,20 @@ def add_event(
     except ValueError:
         return _render(request, db, "calendar", "Нужна дата")
     household = seed_default_household(db)
+    person = int(person_id) if person_id.strip().isdigit() else None
+    if person is not None:
+        row = db.get(User, person)
+        if row is None or row.household_id != household.id:
+            return _render(request, db, "calendar", "Такого человека нет")
+    is_birthday = birthday == "1"
     event = CalendarEvent(
         household_id=household.id,
         title=title.strip(),
-        kind=EventKind.other.value,
+        kind=EventKind.birthday.value if is_birthday else EventKind.other.value,
         start_date=start,
         end_date=None,
-        yearly=False,
-        person_id=None,
+        yearly=is_birthday,
+        person_id=person,
         notes=notes.strip() or None,
     )
     db.add(event)

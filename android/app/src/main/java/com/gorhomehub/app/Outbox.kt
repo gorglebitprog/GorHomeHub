@@ -16,12 +16,22 @@ data class OutboxEntry(
     val dueAt: String? = null,
     val importance: String = "normal",
     val needsControl: Boolean = false,
+    val repeatRule: String = "",
+    val repeatDays: String = "",
+    val yearly: Boolean = false,
+    val personId: Int? = null,
     val taskId: Int? = null,
     val taskLocalId: Int? = null,
     val startDate: String = "",
     val notes: String? = null,
     val eventId: Int? = null,
     val eventLocalId: Int? = null,
+)
+
+data class FlushOutcome(
+    val sent: Boolean = false,
+    val offline: Boolean = false,
+    val rejected: String? = null,
 )
 
 class Outbox(context: Context) {
@@ -51,12 +61,12 @@ class Outbox(context: Context) {
         prefs.edit().remove(ITEMS).apply()
     }
 
-    suspend fun flush(api: HubApi): Boolean {
+    suspend fun flush(api: HubApi): FlushOutcome {
         var sent = false
         val taskIds = mutableMapOf<Int, Int>()
         val eventIds = mutableMapOf<Int, Int>()
         while (true) {
-            val item = list().firstOrNull() ?: break
+            val item = list().firstOrNull() ?: return FlushOutcome(sent = sent)
             try {
                 when (item.kind) {
                     TASK_CREATE -> {
@@ -67,6 +77,8 @@ class Outbox(context: Context) {
                             item.dueAt,
                             item.importance,
                             item.needsControl,
+                            item.repeatRule,
+                            item.repeatDays,
                         )
                         taskIds[item.localId] = created.id
                     }
@@ -82,8 +94,12 @@ class Outbox(context: Context) {
                         val id = item.taskId ?: taskIds[item.taskLocalId ?: -1]
                         if (id != null) api.remind(id)
                     }
+                    TASK_DELETE -> {
+                        val id = item.taskId ?: taskIds[item.taskLocalId ?: -1]
+                        if (id != null) api.deleteTask(id)
+                    }
                     EVENT_CREATE -> {
-                        val created = api.createEvent(item.title, item.startDate, item.notes)
+                        val created = api.createEvent(item.title, item.startDate, item.notes, item.yearly, item.personId)
                         eventIds[item.localId] = created.id
                     }
                     EVENT_DELETE -> {
@@ -94,22 +110,29 @@ class Outbox(context: Context) {
                 remove(item.localId)
                 sent = true
             } catch (err: HubOfflineException) {
-                return sent
+                return FlushOutcome(sent = sent, offline = true)
             } catch (err: IOException) {
-                return sent
+                return FlushOutcome(sent = sent, offline = true)
             } catch (err: ApiException) {
-                remove(item.localId)
-                sent = true
+                if (err.code == 404) {
+                    remove(item.localId)
+                    sent = true
+                    continue
+                }
+                return FlushOutcome(
+                    sent = sent,
+                    rejected = err.message ?: "Не удалось отправить",
+                )
             }
         }
-        return sent
     }
 
     fun pendingTasks(): List<TaskDto> {
         val rows = list()
+        val droppedLocals = rows.filter { it.kind == TASK_DELETE }.mapNotNull { it.taskLocalId }.toSet()
         val doneLocals = rows.filter { it.kind == TASK_DONE }.mapNotNull { it.taskLocalId }.toSet()
         val reviewLocals = rows.filter { it.kind == TASK_REVIEW }.mapNotNull { it.taskLocalId }.toSet()
-        return rows.filter { it.kind == TASK_CREATE }.map { entry ->
+        return rows.filter { it.kind == TASK_CREATE && it.localId !in droppedLocals }.map { entry ->
             val done = entry.localId in doneLocals
             val review = entry.localId in reviewLocals
             TaskDto(
@@ -125,6 +148,8 @@ class Outbox(context: Context) {
                 },
                 importance = entry.importance,
                 needs_control = entry.needsControl,
+                repeat_rule = entry.repeatRule,
+                repeat_days = entry.repeatDays,
                 archived = done,
                 due_at = entry.dueAt,
             )
@@ -133,6 +158,10 @@ class Outbox(context: Context) {
 
     fun pendingServerTaskDones(): Set<Int> {
         return list().filter { it.kind == TASK_DONE }.mapNotNull { it.taskId }.toSet()
+    }
+
+    fun pendingServerTaskDeletes(): Set<Int> {
+        return list().filter { it.kind == TASK_DELETE }.mapNotNull { it.taskId }.toSet()
     }
 
     fun pendingServerTaskReviews(): Set<Int> {
@@ -147,7 +176,9 @@ class Outbox(context: Context) {
             EventDto(
                 id = -entry.localId,
                 title = entry.title,
-                kind = "other",
+                kind = if (entry.yearly) "birthday" else "other",
+                yearly = entry.yearly,
+                person_id = entry.personId,
                 start_date = entry.startDate,
                 notes = entry.notes,
                 next_date = entry.startDate,
@@ -173,6 +204,7 @@ class Outbox(context: Context) {
         const val TASK_DONE = "task_done"
         const val TASK_REVIEW = "task_review"
         const val TASK_REMIND = "task_remind"
+        const val TASK_DELETE = "task_delete"
         const val EVENT_CREATE = "event_create"
         const val EVENT_DELETE = "event_delete"
         private const val ITEMS = "items"

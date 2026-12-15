@@ -1,16 +1,118 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, joinedload
 
+from app.auth import is_admin
 from app.db import get_db
-from app.models import Household, Task, TaskNotice, TaskReminder, TaskStatus, User, importance_rank
+from app.models import (
+    Household,
+    Task,
+    TaskNotice,
+    TaskReminder,
+    TaskStatus,
+    User,
+    importance_rank,
+    task_visible,
+)
 from app.schemas import TaskCreate, TaskOut, TaskUpdate
 from app.seed import seed_default_household
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
+FEED_PAGE = 50
+
+
+def task_readable(db: Session, task: Task, actor: User | None) -> bool:
+    if actor is not None and is_admin(actor, db):
+        return True
+    actor_id = actor.id if actor is not None else None
+    return task_visible(task.assignee_id, task.created_by_id, actor_id)
+
+
+def change_task_status(db: Session, task: Task, actor: User | None, status: str) -> str | None:
+    if not task_readable(db, task, actor):
+        return "Эту задачу нельзя изменить"
+    actor_id = actor.id if actor is not None else None
+    error = task.status_change_error(actor_id, status)
+    if error:
+        return error
+    task.apply_status(status)
+    note_for_author(
+        db,
+        task,
+        actor_id,
+        actor.display_name if actor is not None else "",
+        status,
+    )
+    if task.archived:
+        spawn_next_repeat(db, task)
+    task.updated_at = datetime.now(timezone.utc)
+    return None
+
+
+def clean_repeat(rule: str, days: str) -> tuple[str, str]:
+    kind = (rule or "").strip().lower()
+    if kind == "daily":
+        return "daily", ""
+    if kind != "weekly":
+        return "", ""
+    picked: list[int] = []
+    for piece in (days or "").replace(" ", "").split(","):
+        if not piece.isdigit():
+            continue
+        number = int(piece)
+        if 1 <= number <= 7 and number not in picked:
+            picked.append(number)
+    if not picked:
+        return "", ""
+    picked.sort()
+    return "weekly", ",".join(str(number) for number in picked)
+
+
+def _next_repeat_day(task: Task, today: date) -> date:
+    if task.repeat_rule == "daily":
+        return today + timedelta(days=1)
+    wanted = {int(piece) for piece in (task.repeat_days or "").split(",") if piece.isdigit()}
+    if not wanted and task.due_at is not None:
+        wanted.add(task.due_at.date().isoweekday())
+    if not wanted:
+        return today + timedelta(days=1)
+    day = today + timedelta(days=1)
+    for _ in range(7):
+        if day.isoweekday() in wanted:
+            return day
+        day += timedelta(days=1)
+    return today + timedelta(days=7)
+
+
+def spawn_next_repeat(db: Session, task: Task) -> None:
+    if task.repeat_rule not in {"daily", "weekly"}:
+        return
+    today = date.today()
+    nxt = _next_repeat_day(task, today)
+    clock = task.due_at.time() if task.due_at is not None else time(0, 0)
+    db.add(
+        Task(
+            household_id=task.household_id,
+            title=task.title,
+            description=task.description,
+            assignee_id=task.assignee_id,
+            created_by_id=task.created_by_id,
+            importance=task.importance,
+            needs_control=task.needs_control,
+            due_at=datetime.combine(nxt, clock),
+            repeat_rule=task.repeat_rule,
+            repeat_days=task.repeat_days or "",
+        )
+    )
+
+
+def _page_last_id(rows: list, table_max: int) -> int:
+    if len(rows) >= FEED_PAGE:
+        return int(rows[-1].id)
+    return int(table_max or 0)
 
 
 class ReminderOut(BaseModel):
@@ -102,7 +204,7 @@ def list_tasks(
     actor = getattr(request.state, "user", None)
     if actor is None:
         query = query.filter(Task.assignee_id.is_(None))
-    else:
+    elif not is_admin(actor, db):
         query = query.filter(
             or_(
                 Task.assignee_id.is_(None),
@@ -127,10 +229,10 @@ def list_reminders(request: Request, after_id: int = 0, db: Session = Depends(ge
         db.query(TaskReminder)
         .filter(TaskReminder.id > after_id, TaskReminder.assignee_id == actor_id)
         .order_by(TaskReminder.id)
-        .limit(50)
+        .limit(FEED_PAGE)
         .all()
     )
-    last = db.query(func.max(TaskReminder.id)).scalar() or 0
+    last = _page_last_id(rows, db.query(func.max(TaskReminder.id)).scalar() or 0)
     return RemindersOut(
         items=[
             ReminderOut(
@@ -154,10 +256,10 @@ def list_notices(request: Request, after_id: int = 0, db: Session = Depends(get_
         db.query(TaskNotice)
         .filter(TaskNotice.id > after_id, TaskNotice.user_id == actor_id)
         .order_by(TaskNotice.id)
-        .limit(50)
+        .limit(FEED_PAGE)
         .all()
     )
-    last = db.query(func.max(TaskNotice.id)).scalar() or 0
+    last = _page_last_id(rows, db.query(func.max(TaskNotice.id)).scalar() or 0)
     return NoticesOut(
         items=[
             NoticeOut(
@@ -179,6 +281,8 @@ def remind_task(task_id: int, request: Request, db: Session = Depends(get_db)) -
     if task is None:
         raise HTTPException(status_code=404, detail="Task not found")
     actor = getattr(request.state, "user", None)
+    if not task_readable(db, task, actor):
+        raise HTTPException(status_code=404, detail="Task not found")
     result = record_reminder(
         db,
         task,
@@ -191,9 +295,10 @@ def remind_task(task_id: int, request: Request, db: Session = Depends(get_db)) -
 
 
 @router.get("/{task_id}", response_model=TaskOut)
-def get_task(task_id: int, db: Session = Depends(get_db)) -> Task:
+def get_task(task_id: int, request: Request, db: Session = Depends(get_db)) -> Task:
     task = db.get(Task, task_id)
-    if task is None:
+    actor = getattr(request.state, "user", None)
+    if task is None or not task_readable(db, task, actor):
         raise HTTPException(status_code=404, detail="Task not found")
     return task
 
@@ -203,6 +308,7 @@ def create_task(body: TaskCreate, request: Request, db: Session = Depends(get_db
     household = _household_or_404(db, body.household_id)
     _assignee_or_400(db, body.assignee_id, household.id)
     actor = getattr(request.state, "user", None)
+    rule, days = clean_repeat(body.repeat_rule, body.repeat_days)
     task = Task(
         household_id=household.id,
         title=body.title.strip(),
@@ -212,6 +318,8 @@ def create_task(body: TaskCreate, request: Request, db: Session = Depends(get_db
         due_at=body.due_at,
         importance=body.importance.value,
         needs_control=body.needs_control,
+        repeat_rule=rule,
+        repeat_days=days,
     )
     db.add(task)
     db.commit()
@@ -222,7 +330,8 @@ def create_task(body: TaskCreate, request: Request, db: Session = Depends(get_db
 @router.patch("/{task_id}", response_model=TaskOut)
 def update_task(task_id: int, body: TaskUpdate, request: Request, db: Session = Depends(get_db)) -> Task:
     task = db.get(Task, task_id)
-    if task is None:
+    actor = getattr(request.state, "user", None)
+    if task is None or not task_readable(db, task, actor):
         raise HTTPException(status_code=404, detail="Task not found")
 
     data = body.model_dump(exclude_unset=True)
@@ -239,20 +348,37 @@ def update_task(task_id: int, body: TaskUpdate, request: Request, db: Session = 
     for key, value in data.items():
         setattr(task, key, value)
     if status is not None:
-        actor = getattr(request.state, "user", None)
-        error = task.status_change_error(actor.id if actor is not None else None, status)
+        error = change_task_status(db, task, actor, status)
         if error:
             db.rollback()
             raise HTTPException(status_code=403, detail=error)
-        task.apply_status(status)
-        note_for_author(
-            db,
-            task,
-            actor.id if actor is not None else None,
-            actor.display_name if actor is not None else "",
-            status,
-        )
     task.updated_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(task)
     return task
+
+
+def purge_archived_task(db: Session, task: Task, actor: User | None) -> str | None:
+    if actor is None or not is_admin(actor, db):
+        return "Удалить из архива может только администратор"
+    if not task.archived:
+        return "Удалить можно только задачу из архива"
+    db.query(TaskNotice).filter(TaskNotice.task_id == task.id).delete(synchronize_session=False)
+    db.query(TaskReminder).filter(TaskReminder.task_id == task.id).delete(synchronize_session=False)
+    db.delete(task)
+    db.commit()
+    return None
+
+
+@router.delete("/{task_id}")
+def delete_task(task_id: int, request: Request, db: Session = Depends(get_db)) -> dict[str, str]:
+    task = db.get(Task, task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    actor = getattr(request.state, "user", None)
+    error = purge_archived_task(db, task, actor)
+    if error == "Удалить можно только задачу из архива":
+        raise HTTPException(status_code=400, detail=error)
+    if error:
+        raise HTTPException(status_code=403, detail=error)
+    return {"status": "ok"}

@@ -8,34 +8,60 @@
     <a class="ghost-link" href="/calendar?ym={{ cal_next }}">→</a>
   </div>
   <div class="cal-grid">
-    {% for name in cal_weekdays %}
-    <div class="cal-wd">{{ name }}</div>
-    {% endfor %}
+    <div class="cal-head">
+      {% for name in cal_weekdays %}
+      <div class="cal-wd">{{ name }}</div>
+      {% endfor %}
+    </div>
     {% for week in cal_weeks %}
+    <div class="cal-week">
       {% for cell in week %}
-      <a class="cal-day{% if not cell.in_month %} is-out{% endif %}{% if cell.today %} is-today{% endif %}{% if cell.picked %} is-picked{% endif %}"
+      <a class="cal-day{% if cell.events %} is-event{% endif %}{% if not cell.in_month %} is-out{% endif %}{% if cell.today %} is-today{% endif %}{% if cell.picked %} is-picked{% endif %}"
+         {% if cell.event_color %}style="--event: {{ cell.event_color }}"{% endif %}
          href="/calendar?ym={{ cal_ym }}&day={{ cell.iso }}">
         <span class="cal-num">{{ cell.num }}</span>
-        {% for event in cell.events[:3] %}
+        {% if cell.task_label %}
+        <span class="cal-task">{{ cell.task_label }}</span>
+        {% endif %}
+        {% for event in cell.events[:1] %}
         <span class="cal-ev">{{ event.title }}</span>
         {% endfor %}
-        {% if cell.events|length > 3 %}
-        <span class="cal-more">ещё {{ cell.events|length - 3 }}</span>
+        {% if cell.rail_tones %}
+        <span class="cal-rails">
+          {% for tone in cell.rail_tones %}
+          <span class="cal-rail is-{{ tone }}"></span>
+          {% endfor %}
+        </span>
         {% endif %}
       </a>
       {% endfor %}
+    </div>
     {% endfor %}
   </div>
 </section>
 
 <section class="card">
   <h2>{{ form_date_label }}</h2>
+  {% if day_tasks %}
+  <ul class="events">
+    {% for task in day_tasks %}
+    <li>
+      <div>
+        <strong>{{ task.title }}</strong>
+        <span>задача{% if task.due_at %} · до {{ task.due_at.strftime("%d.%m") }}{% endif %}{% if task.assignee %} · {{ task.assignee.display_name }}{% endif %}{% if task.status == "review" %} · к проверке{% endif %}</span>
+      </div>
+      <a href="/dela">К задаче</a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
   {% if day_events %}
   <ul class="events">
     {% for event in day_events %}
     <li>
       <div>
         <strong>{{ event.title }}</strong>
+        {% if event.yearly %}<span>каждый год</span>{% endif %}
         {% if event.notes %}<span>{{ event.notes }}</span>{% endif %}
       </div>
       <form method="post" action="/web/events/{{ event.id }}/delete"
@@ -47,8 +73,8 @@
     </li>
     {% endfor %}
   </ul>
-  {% else %}
-  <p class="empty">На этот день событий нет.</p>
+  {% elif not day_tasks %}
+  <p class="empty">На этот день пусто.</p>
   {% endif %}
   <form method="post" action="/web/events" class="stack" style="margin-top:14px">
     <label>Название
@@ -56,6 +82,18 @@
     </label>
     <label>Дата
       <input name="start_date" type="date" required value="{{ form_date }}">
+    </label>
+    <label class="check">
+      <input type="checkbox" name="birthday" value="1">
+      День рождения, каждый год
+    </label>
+    <label>Кто
+      <select name="person_id">
+        <option value="">не выбран</option>
+        {% for person in people %}
+        <option value="{{ person.id }}">{{ person.display_name }}</option>
+        {% endfor %}
+      </select>
     </label>
     <label>Заметка
       <input name="notes" maxlength="500" placeholder="необязательно">
