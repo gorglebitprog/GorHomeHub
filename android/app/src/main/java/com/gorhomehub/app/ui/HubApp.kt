@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -26,7 +27,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Refresh
@@ -66,6 +69,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -159,6 +163,7 @@ fun HubApp(vm: HubViewModel) {
                 },
                 actions = {
                     HubStatusDot(online = !vm.state.hubSleeping)
+                    ThemeIconButton(vm.state.darkTheme) { vm.setDarkTheme(!vm.state.darkTheme) }
                     IconButton(onClick = vm::refresh) {
                         Icon(Icons.Outlined.Refresh, contentDescription = "Обновить")
                     }
@@ -250,8 +255,17 @@ private fun LoginScreen(vm: HubViewModel) {
             .padding(24.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("Домашний хаб", style = MaterialTheme.typography.labelMedium)
-        Text("Вход", style = MaterialTheme.typography.headlineLarge)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column {
+                Text("Домашний хаб", style = MaterialTheme.typography.labelMedium)
+                Text("Вход", style = MaterialTheme.typography.headlineLarge)
+            }
+            ThemeIconButton(state.darkTheme) { vm.setDarkTheme(!state.darkTheme) }
+        }
         Spacer(Modifier.height(20.dp))
         OutlinedTextField(
             value = state.homeUrl,
@@ -330,6 +344,22 @@ private fun SettingsScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
         }
         if (state.settingsSaved) {
             item { Text("Сохранено", color = MaterialTheme.colorScheme.primary) }
+        }
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Оформление", style = MaterialTheme.typography.titleMedium)
+                    Text("Тема сохраняется на этом телефоне.", style = MaterialTheme.typography.bodySmall)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(if (state.darkTheme) "Тёмная тема" else "Светлая тема")
+                        ThemeIconButton(state.darkTheme) { vm.setDarkTheme(!state.darkTheme) }
+                    }
+                }
+            }
         }
         item {
             Card(Modifier.fillMaxWidth()) {
@@ -783,24 +813,38 @@ private fun FamilyScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Добавить человека", style = MaterialTheme.typography.titleMedium)
-                        OutlinedTextField(state.personName, vm::onPersonName, label = { Text("Имя") }, placeholder = { Text("Папа") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(state.personLogin, vm::onPersonLogin, label = { Text("Логин") }, placeholder = { Text("dad") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        ChoiceField(
-                            label = "Роль",
-                            value = titles[state.personRole] ?: state.personRole,
-                            options = state.roles.map { it.code to it.title }.ifEmpty { listOf("member" to "Член семьи") },
-                            onPick = vm::onPersonRole,
-                        )
-                        OutlinedTextField(
-                            state.personPassword,
-                            vm::onPersonPassword,
-                            label = { Text("Пароль") },
-                            singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Button(onClick = vm::addPerson, enabled = !state.loading, modifier = Modifier.fillMaxWidth()) { Text("Добавить") }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(onClick = vm::togglePersonComposer),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "Добавить человека",
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(if (state.personComposerOpen) "Свернуть" else "Открыть")
+                        }
+                        if (state.personComposerOpen) {
+                            OutlinedTextField(state.personName, vm::onPersonName, label = { Text("Имя") }, placeholder = { Text("Папа") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(state.personLogin, vm::onPersonLogin, label = { Text("Логин") }, placeholder = { Text("dad") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            ChoiceField(
+                                label = "Роль",
+                                value = titles[state.personRole] ?: state.personRole,
+                                options = state.roles.map { it.code to it.title }.ifEmpty { listOf("member" to "Член семьи") },
+                                onPick = vm::onPersonRole,
+                            )
+                            OutlinedTextField(
+                                state.personPassword,
+                                vm::onPersonPassword,
+                                label = { Text("Пароль") },
+                                singleLine = true,
+                                visualTransformation = PasswordVisualTransformation(),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Button(onClick = vm::addPerson, enabled = !state.loading, modifier = Modifier.fillMaxWidth()) { Text("Добавить") }
+                        }
                     }
                 }
             }
@@ -825,13 +869,6 @@ private fun FamilyScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
                                 }
                             }
                         }
-                        OutlinedTextField(state.roleTitle, vm::onRoleTitle, label = { Text("Название") }, placeholder = { Text("Бабушка") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(state.roleCode, vm::onRoleCode, label = { Text("Код") }, placeholder = { Text("grandma") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = state.roleSeesFamily, onCheckedChange = vm::onRoleSeesFamily)
-                            Text("видит вкладку «Семья»")
-                        }
-                        Button(onClick = vm::addRole, enabled = !state.loading, modifier = Modifier.fillMaxWidth()) { Text("Добавить роль") }
                         val pending = dropRole
                         if (pending != null) {
                             AlertDialog(
@@ -888,34 +925,39 @@ private fun CalendarScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
         }
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { vm.shiftMonth(-1) }) { Text("←") }
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        MonthArrow("←") { vm.shiftMonth(-1) }
                         Text(
-                            monthTitle(year, month),
+                            monthTitle(year, month).uppercase(),
                             modifier = Modifier.weight(1f),
                             textAlign = TextAlign.Center,
-                            style = MaterialTheme.typography.titleMedium,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.SemiBold,
                         )
-                        TextButton(onClick = { vm.shiftMonth(1) }) { Text("→") }
+                        MonthArrow("→") { vm.shiftMonth(1) }
                     }
-                    Row(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         weekdays.forEach { name ->
                             Text(
                                 name,
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(1f).padding(bottom = 4.dp),
                                 textAlign = TextAlign.Center,
-                                style = MaterialTheme.typography.labelSmall,
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
                     weeks.forEach { week ->
-                        Row(Modifier.fillMaxWidth()) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             week.forEach { day ->
                                 val iso = day.toString()
                                 DayCell(
                                     day = day,
-                                    inMonth = day.monthValue == month,
+                                    inMonth = day.monthValue == month && day.year == year,
                                     today = day == today,
                                     picked = iso == picked,
                                     rails = railTones(state, iso),
@@ -933,23 +975,41 @@ private fun CalendarScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(dayTitle(picked), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        dayTitle(picked).uppercase(),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     if (dayTasks.isEmpty() && dayEvents.isEmpty()) {
-                        Text("На этот день пусто.")
+                        Text(
+                            "На этот день пусто.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                     dayTasks.forEach { task ->
-                        Column(Modifier.fillMaxWidth()) {
-                            Text(task.title, style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                buildString {
-                                    append("задача")
-                                    task.due_at?.take(10)?.let { due ->
-                                        append(if (due < today.toString()) " · срок прошёл" else " · до $due")
-                                    }
-                                    state.users.find { it.id == task.assignee_id }?.display_name?.let { append(" · $it") }
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                            )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(task.title, style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    buildString {
+                                        append("задача")
+                                        task.due_at?.take(10)?.let { due ->
+                                            val parsed = runCatching { LocalDate.parse(due) }.getOrNull()
+                                            if (parsed != null) {
+                                                append(" · до ${parsed.dayOfMonth.toString().padStart(2, '0')}.${parsed.monthValue.toString().padStart(2, '0')}")
+                                            }
+                                        }
+                                        state.users.find { it.id == task.assignee_id }?.display_name?.let { append(" · $it") }
+                                        if (task.status == "review") append(" · к проверке")
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             TextButton(onClick = { vm.openTab("tasks") }) { Text("К задаче") }
                         }
                     }
@@ -973,13 +1033,12 @@ private fun CalendarScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
                         Checkbox(checked = state.eventBirthday, onCheckedChange = vm::onEventBirthday)
                         Text("День рождения, каждый год")
                     }
-                    if (state.eventBirthday) {
-                        AssigneeField(
-                            people = state.users,
-                            selectedId = state.eventPersonId,
-                            onSelect = vm::onEventPerson,
-                        )
-                    }
+                    AssigneeField(
+                        people = state.users,
+                        selectedId = state.eventPersonId,
+                        onSelect = vm::onEventPerson,
+                        emptyLabel = "не выбран",
+                    )
                     OutlinedTextField(
                         value = state.eventNote,
                         onValueChange = vm::onEventNote,
@@ -1000,6 +1059,22 @@ private fun CalendarScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
 }
 
 @Composable
+private fun MonthArrow(label: String, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .border(1.dp, scheme.outlineVariant, RoundedCornerShape(10.dp))
+            .background(scheme.surface)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, color = scheme.primary, fontSize = 16.sp)
+    }
+}
+
+@Composable
 private fun DayCell(
     day: LocalDate,
     inMonth: Boolean,
@@ -1011,41 +1086,47 @@ private fun DayCell(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val scheme = MaterialTheme.colorScheme
     val eventFill = events.firstOrNull()?.let { eventPastel(it.id) }
-    val bg = when {
-        eventFill != null -> eventFill
-        !inMonth -> Color(0xFFF3F0EA)
-        else -> Color.White
+    val onEvent = eventFill != null
+    val ink = if (onEvent) Color(0xFF1C1914) else scheme.onSurface
+    val shape = RoundedCornerShape(10.dp)
+    val borderColor = when {
+        picked && onEvent -> ink
+        picked || today -> scheme.primary
+        onEvent -> Color.Transparent
+        else -> scheme.outlineVariant
     }
-    val ink = if (inMonth) MaterialTheme.colorScheme.onSurface else Color(0xFF8A8378)
-    val border = if (picked || today) MaterialTheme.colorScheme.primary else Color(0xFFE4DDD2)
     Column(
         modifier = modifier
-            .heightIn(min = 64.dp)
-            .border(if (picked) 1.5.dp else 0.5.dp, border)
-            .background(bg)
+            .heightIn(min = 72.dp)
+            .alpha(if (inMonth) 1f else 0.38f)
+            .clip(shape)
+            .border(if (picked) 1.5.dp else 1.dp, borderColor, shape)
+            .background(eventFill ?: scheme.surfaceContainerLowest)
             .clickable(onClick = onClick)
-            .padding(3.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+            .padding(6.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Text(
             day.dayOfMonth.toString(),
-            fontSize = 11.sp,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
             color = ink,
         )
         if (!startLabel.isNullOrBlank()) {
             Text(
                 startLabel,
-                fontSize = 8.sp,
+                fontSize = 11.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                color = MaterialTheme.colorScheme.primary,
+                color = if (onEvent) ink else scheme.primary,
             )
         }
         events.take(1).forEach { event ->
             Text(
                 event.title,
-                fontSize = 8.sp,
+                fontSize = 11.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 color = ink,
@@ -1309,16 +1390,17 @@ private fun AssigneeField(
     people: List<UserDto>,
     selectedId: Int?,
     onSelect: (Int?) -> Unit,
+    emptyLabel: String = "не важно",
 ) {
     var open by remember { mutableStateOf(false) }
-    val label = people.firstOrNull { it.id == selectedId }?.display_name ?: "не важно"
+    val label = people.firstOrNull { it.id == selectedId }?.display_name ?: emptyLabel
     Column {
         Text("Кто", style = MaterialTheme.typography.labelLarge)
         Box {
             TextButton(onClick = { open = true }) { Text(label) }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 DropdownMenuItem(
-                    text = { Text("не важно") },
+                    text = { Text(emptyLabel) },
                     onClick = {
                         onSelect(null)
                         open = false
@@ -1461,9 +1543,18 @@ private val eventPastels = listOf(
 )
 
 private fun eventPastel(id: Int): Color {
-    val size = eventPastels.size
-    val index = ((id % size) + size) % size
+    val index = ((id % eventPastels.size) + eventPastels.size) % eventPastels.size
     return eventPastels[index]
+}
+
+@Composable
+private fun ThemeIconButton(dark: Boolean, onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(
+            if (dark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+            contentDescription = if (dark) "Светлая тема" else "Тёмная тема",
+        )
+    }
 }
 
 private fun railColor(tone: Int, onEvent: Boolean): Color {

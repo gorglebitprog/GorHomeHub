@@ -1,5 +1,4 @@
 import calendar as calmod
-import re
 from datetime import date, datetime, timedelta
 from urllib.parse import quote
 
@@ -623,37 +622,6 @@ def family_page(
     else:
         ctx["unknown_hosts"] = []
     return templates.TemplateResponse("family.html", ctx)
-
-
-@router.post("/web/roles")
-def add_role(
-    request: Request,
-    code: str = Form(),
-    title: str = Form(),
-    see_family: str = Form(""),
-    db: Session = Depends(get_db),
-):
-    if not is_admin(_me(request), db):
-        return RedirectResponse("/family", status_code=303)
-    code = code.strip().lower()
-    title = title.strip()
-    if not re.fullmatch(r"[a-z][a-z0-9_]{0,19}", code):
-        return _render(request, db, "family", "Код роли: латиница, цифры, подчёркивание")
-    if not title:
-        return _render(request, db, "family", "Нужно название роли")
-    if db.get(Role, code) is not None:
-        return _render(request, db, "family", "Такая роль уже есть")
-    db.add(
-        Role(
-            code=code,
-            title=title,
-            admin=False,
-            see_family=bool(see_family),
-            system=False,
-        )
-    )
-    db.commit()
-    return RedirectResponse("/family?ok=Роль добавлена", status_code=303)
 
 
 @router.post("/web/roles/{code}/delete")

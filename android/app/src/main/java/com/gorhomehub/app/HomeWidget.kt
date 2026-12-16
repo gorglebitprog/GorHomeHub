@@ -19,6 +19,7 @@ class HomeWidget : AppWidgetProvider() {
         private const val PREFS = "ghh-widget"
         private const val LOGGED = "logged"
         private const val TASKS = "tasks"
+        private const val COUNT = "count"
 
         fun sync(app: GorHomeHubApp) {
             if (!app.session.isLoggedIn) {
@@ -36,15 +37,21 @@ class HomeWidget : AppWidgetProvider() {
             userId: Int,
             tasks: List<TaskDto>,
         ) {
+            val open = if (loggedIn) openTasks(tasks) else emptyList()
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             prefs.putBoolean(LOGGED, loggedIn)
-            prefs.putString(TASKS, if (loggedIn) taskLines(tasks, userId).joinToString("\n") else "")
+            prefs.putInt(COUNT, open.size)
+            prefs.putString(TASKS, if (loggedIn) taskLines(open, userId).joinToString("\n") else "")
             prefs.apply()
+            LauncherIcon.setTaskCount(context, open.size)
             publish(context)
         }
 
-        private fun taskLines(tasks: List<TaskDto>, userId: Int): List<String> {
-            val open = tasks.filter { it.id > 0 && !it.archived && it.status != "done" && it.status != "confirmed" }
+        private fun openTasks(tasks: List<TaskDto>): List<TaskDto> {
+            return tasks.filter { it.id > 0 && !it.archived && it.status != "done" && it.status != "confirmed" }
+        }
+
+        private fun taskLines(open: List<TaskDto>, userId: Int): List<String> {
             val mine = open.filter { it.assignee_id == userId }
             val rest = open.filter { it.assignee_id != userId }
             return (mine + rest).take(3).map { it.title }
@@ -66,9 +73,12 @@ class HomeWidget : AppWidgetProvider() {
             val slots = listOf(R.id.widget_task_1, R.id.widget_task_2, R.id.widget_task_3)
             if (!logged) {
                 views.setTextViewText(R.id.widget_title, "Войдите")
+                views.setViewVisibility(R.id.widget_count, View.GONE)
                 rows.forEach { views.setViewVisibility(it, View.GONE) }
             } else {
                 views.setTextViewText(R.id.widget_title, "Задачи")
+                views.setViewVisibility(R.id.widget_count, View.VISIBLE)
+                views.setTextViewText(R.id.widget_count, prefs.getInt(COUNT, 0).toString())
                 val lines = prefs.getString(TASKS, "").orEmpty().split("\n").filter { it.isNotBlank() }
                 rows.forEachIndexed { index, row ->
                     val line = lines.getOrNull(index)

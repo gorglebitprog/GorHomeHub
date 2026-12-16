@@ -10,23 +10,33 @@ import android.os.Handler
 import android.os.Looper
 
 object LauncherIcon : Application.ActivityLifecycleCallbacks {
-    private const val ONLINE = "com.gorhomehub.app.LauncherOnline"
-    private const val OFFLINE = "com.gorhomehub.app.LauncherOffline"
-    private const val PREF = "launcherOnline"
+    private const val PREF_ONLINE = "launcherOnline"
+    private const val PREF_COUNT = "launcherTaskCount"
 
     private val main = Handler(Looper.getMainLooper())
     private var foreground = 0
-    private var pending: Boolean? = null
+    private var pending: Want? = null
     private var app: Context? = null
+
+    private data class Want(val online: Boolean, val count: Int)
 
     fun install(application: Application) {
         application.registerActivityLifecycleCallbacks(this)
     }
 
     fun setOnline(context: Context, online: Boolean) {
+        remember(context) { current -> current.copy(online = online) }
+    }
+
+    fun setTaskCount(context: Context, count: Int) {
+        remember(context) { current -> current.copy(count = count.coerceAtLeast(0)) }
+    }
+
+    private fun remember(context: Context, update: (Want) -> Want) {
         synchronized(this) {
-            app = context.applicationContext
-            pending = online
+            val appContext = context.applicationContext
+            app = appContext
+            pending = update(pending ?: stored(appContext))
         }
         main.post { flush() }
     }
@@ -52,51 +62,81 @@ object LauncherIcon : Application.ActivityLifecycleCallbacks {
 
     private fun flush() {
         val context: Context
-        val online: Boolean
+        val want: Want
         synchronized(this) {
-            val want = pending ?: return
-            val ctx = app ?: return
-            context = ctx
-            online = want
-            if (foreground > 0 && !matches(ctx, want)) return
+            want = pending ?: return
+            context = app ?: return
+            if (foreground > 0 && !matches(context, want)) return
         }
-        if (apply(context, online)) {
+        if (apply(context, want)) {
             synchronized(this) {
-                if (pending == online) pending = null
+                if (pending == want) pending = null
             }
         }
     }
 
-    private fun matches(context: Context, online: Boolean): Boolean {
-        val pm = context.packageManager
-        val on = ComponentName(context, ONLINE)
-        val off = ComponentName(context, OFFLINE)
-        return isEnabled(pm, on, true) == online && isEnabled(pm, off, false) != online
+    private fun stored(context: Context): Want {
+        val prefs = context.getSharedPreferences("ghh", Context.MODE_PRIVATE)
+        return Want(
+            online = prefs.getBoolean(PREF_ONLINE, true),
+            count = prefs.getInt(PREF_COUNT, 0),
+        )
     }
 
-    private fun apply(context: Context, online: Boolean): Boolean {
+    private fun matches(context: Context, want: Want): Boolean {
+        val pm = context.packageManager
+        val target = alias(want)
+        return aliases().all { name ->
+            val enabled = isEnabled(pm, ComponentName(context, name), name == ONLINE)
+            enabled == (name == target)
+        }
+    }
+
+    private fun apply(context: Context, want: Want): Boolean {
         val prefs = context.getSharedPreferences("ghh", Context.MODE_PRIVATE)
-        if (matches(context, online)) {
-            prefs.edit().putBoolean(PREF, online).apply()
+        if (matches(context, want)) {
+            prefs.edit().putBoolean(PREF_ONLINE, want.online).putInt(PREF_COUNT, want.count).apply()
             return true
         }
         // Disabling the alias that just launched this activity finishes it.
         if (foreground > 0) return false
         val pm = context.packageManager
-        val enable = ComponentName(context, if (online) ONLINE else OFFLINE)
-        val disable = ComponentName(context, if (online) OFFLINE else ONLINE)
-        pm.setComponentEnabledSetting(
-            enable,
-            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-            PackageManager.DONT_KILL_APP,
-        )
-        pm.setComponentEnabledSetting(
-            disable,
-            PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-            PackageManager.DONT_KILL_APP,
-        )
-        prefs.edit().putBoolean(PREF, online).apply()
+        val target = alias(want)
+        aliases().forEach { name ->
+            val state = if (name == target) {
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            } else {
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            }
+            pm.setComponentEnabledSetting(
+                ComponentName(context, name),
+                state,
+                PackageManager.DONT_KILL_APP,
+            )
+        }
+        prefs.edit().putBoolean(PREF_ONLINE, want.online).putInt(PREF_COUNT, want.count).apply()
         return true
+    }
+
+    private fun alias(want: Want): String {
+        val side = if (want.online) "Online" else "Offline"
+        val suffix = when {
+            want.count <= 0 -> ""
+            want.count >= 100 -> "99Plus"
+            else -> want.count.toString()
+        }
+        return "com.gorhomehub.app.Launcher$side$suffix"
+    }
+
+    private fun aliases(): List<String> {
+        val names = ArrayList<String>(202)
+        names += ONLINE
+        names += OFFLINE
+        for (side in listOf("Online", "Offline")) {
+            for (n in 1..99) names += "com.gorhomehub.app.Launcher$side$n"
+            names += "com.gorhomehub.app.Launcher${side}99Plus"
+        }
+        return names
     }
 
     private fun isEnabled(pm: PackageManager, name: ComponentName, manifestDefault: Boolean): Boolean {
@@ -109,4 +149,7 @@ object LauncherIcon : Application.ActivityLifecycleCallbacks {
             else -> manifestDefault
         }
     }
+
+    private const val ONLINE = "com.gorhomehub.app.LauncherOnline"
+    private const val OFFLINE = "com.gorhomehub.app.LauncherOffline"
 }

@@ -26,6 +26,7 @@ class HubPingWorker(
             runCatching { HomeWidget.sync(app) }
             runCatching { ReminderPoller.poll(app) }
             runCatching { NoticePoller.poll(app) }
+            runCatching { UpdatePoller.poll(app) }
         }
         return Result.success()
     }

@@ -1,7 +1,5 @@
-import re
-
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.auth import require_admin
@@ -21,33 +19,9 @@ class RoleOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
-class RoleIn(BaseModel):
-    code: str = Field(min_length=1, max_length=20)
-    title: str = Field(min_length=1, max_length=80)
-    see_family: bool = False
-
-
 @router.get("", response_model=list[RoleOut])
 def list_roles(db: Session = Depends(get_db)) -> list[Role]:
     return db.query(Role).order_by(Role.title).all()
-
-
-@router.post("", response_model=RoleOut, status_code=201)
-def create_role(body: RoleIn, request: Request, db: Session = Depends(get_db)) -> Role:
-    require_admin(request, db)
-    code = body.code.strip().lower()
-    title = body.title.strip()
-    if not re.fullmatch(r"[a-z][a-z0-9_]{0,19}", code):
-        raise HTTPException(status_code=400, detail="Код роли: латиница, цифры, подчёркивание")
-    if not title:
-        raise HTTPException(status_code=400, detail="Нужно название роли")
-    if db.get(Role, code) is not None:
-        raise HTTPException(status_code=409, detail="Такая роль уже есть")
-    row = Role(code=code, title=title, admin=False, see_family=body.see_family, system=False)
-    db.add(row)
-    db.commit()
-    db.refresh(row)
-    return row
 
 
 @router.delete("/{code}")

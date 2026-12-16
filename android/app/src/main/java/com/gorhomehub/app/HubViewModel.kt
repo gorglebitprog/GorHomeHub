@@ -51,6 +51,7 @@ data class HubUiState(
     val taskRepeat: String = "",
     val taskRepeatDays: String = "",
     val taskComposerOpen: Boolean = false,
+    val personComposerOpen: Boolean = false,
     val taskScope: String = "active",
     val taskWho: String = "all",
     val taskHighOnly: Boolean = false,
@@ -98,9 +99,7 @@ data class HubUiState(
     val personLogin: String = "",
     val personRole: String = "member",
     val personPassword: String = "",
-    val roleTitle: String = "",
-    val roleCode: String = "",
-    val roleSeesFamily: Boolean = false,
+    val darkTheme: Boolean = false,
 )
 
 class HubViewModel(
@@ -123,6 +122,7 @@ class HubViewModel(
             role = session.role,
             canSeeFamily = session.canSeeFamily,
             isAdmin = session.adminUser,
+            darkTheme = session.darkTheme,
         ),
     )
         private set
@@ -146,6 +146,11 @@ class HubViewModel(
 
     fun onRemoteUrl(value: String) {
         state = state.copy(remoteUrl = value)
+    }
+
+    fun setDarkTheme(value: Boolean) {
+        session.darkTheme = value
+        state = state.copy(darkTheme = value)
     }
 
     fun onLogin(value: String) {
@@ -186,6 +191,10 @@ class HubViewModel(
 
     fun toggleTaskComposer() {
         state = state.copy(taskComposerOpen = !state.taskComposerOpen)
+    }
+
+    fun togglePersonComposer() {
+        state = state.copy(personComposerOpen = !state.personComposerOpen)
     }
 
     fun toggleRepeatDay(day: Int) {
@@ -300,7 +309,6 @@ class HubViewModel(
                     canSeeFamily = session.canSeeFamily,
                 )
                 markHub(online = true)
-                PresenceWatchService.start(app)
                 refresh()
             }.onFailure { err ->
                 val sleeping = err is HubOfflineException
@@ -317,13 +325,14 @@ class HubViewModel(
     fun signOut() {
         stopWatch()
         outbox.clear()
-        PresenceWatchService.stop(app)
+        ArrivalNotifier.clearWatchNotification(app)
         session.clearSession()
         HomeWidget.show(app, loggedIn = false, userId = 0, tasks = emptyList())
         state = HubUiState(
             homeUrl = session.homeUrl,
             remoteUrl = session.remoteUrl,
             tab = "tasks",
+            darkTheme = session.darkTheme,
         )
     }
 
@@ -333,6 +342,15 @@ class HubViewModel(
         watchJob = viewModelScope.launch {
             while (isActive) {
                 probeHub()
+                if (session.isLoggedIn && !state.hubSleeping) {
+                    withContext(Dispatchers.IO) {
+                        runCatching { ArrivalPoller.poll(app) }
+                        runCatching { ReminderPoller.poll(app) }
+                        runCatching { NoticePoller.poll(app) }
+                        runCatching { UpdatePoller.poll(app) }
+                        runCatching { HomeWidget.sync(app) }
+                    }
+                }
                 delay(5_000)
             }
         }
@@ -788,9 +806,6 @@ class HubViewModel(
     fun onPersonLogin(value: String) { state = state.copy(personLogin = value) }
     fun onPersonRole(value: String) { state = state.copy(personRole = value) }
     fun onPersonPassword(value: String) { state = state.copy(personPassword = value) }
-    fun onRoleTitle(value: String) { state = state.copy(roleTitle = value) }
-    fun onRoleCode(value: String) { state = state.copy(roleCode = value) }
-    fun onRoleSeesFamily(value: Boolean) { state = state.copy(roleSeesFamily = value) }
     fun onAccountName(value: String) { state = state.copy(accountName = value) }
     fun onAccountLogin(value: String) { state = state.copy(accountLogin = value) }
     fun onAccountPassword(value: String) { state = state.copy(accountPassword = value) }
@@ -840,30 +855,23 @@ class HubViewModel(
         val login = state.personLogin.trim()
         val password = state.personPassword
         if (name.isEmpty() || login.length < 2) {
-            state = state.copy(error = "Нужны имя и логин")
+            state = state.copy(error = "Нужны имя и логин", personComposerOpen = true)
             return
         }
         if (password.length < 4) {
-            state = state.copy(error = "Пароль — минимум 4 символа")
+            state = state.copy(error = "Пароль — минимум 4 символа", personComposerOpen = true)
             return
         }
         val role = state.personRole.ifBlank { "member" }
         launchAdmin(after = {
-            state = state.copy(personName = "", personLogin = "", personPassword = "", personRole = "member")
+            state = state.copy(
+                personName = "",
+                personLogin = "",
+                personPassword = "",
+                personRole = "member",
+                personComposerOpen = false,
+            )
         }) { api.createUser(name, login, role, password) }
-    }
-
-    fun addRole() {
-        val title = state.roleTitle.trim()
-        val code = state.roleCode.trim()
-        if (title.isEmpty() || code.isEmpty()) {
-            state = state.copy(error = "Нужны название и код роли")
-            return
-        }
-        val sees = state.roleSeesFamily
-        launchAdmin(after = {
-            state = state.copy(roleTitle = "", roleCode = "", roleSeesFamily = false)
-        }) { api.createRole(code, title, sees) }
     }
 
     fun deleteRole(code: String) {
@@ -975,9 +983,7 @@ class HubViewModel(
 
     private fun checkUpdate() {
         viewModelScope.launch {
-            val remote = runCatching {
-                withContext(Dispatchers.IO) { api.appVersion() }
-            }.getOrNull() ?: return@launch
+            val remote = withContext(Dispatchers.IO) { UpdatePoller.poll(app) } ?: return@launch
             state = state.copy(
                 updateName = remote.version_name,
                 updateAvailable = remote.version_code > BuildConfig.VERSION_CODE,
