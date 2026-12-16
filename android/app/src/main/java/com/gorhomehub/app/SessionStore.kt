@@ -115,6 +115,18 @@ class SessionStore(context: Context) {
             prefs.edit().putInt("lastNoticeId:$userId", value).apply()
         }
 
+    var darkTheme: Boolean
+        get() = prefs.getBoolean("darkTheme", false)
+        set(value) {
+            prefs.edit().putBoolean("darkTheme", value).apply()
+        }
+
+    var lastNotifiedVersionCode: Int
+        get() = prefs.getInt("lastNotifiedVersionCode", 0)
+        set(value) {
+            prefs.edit().putInt("lastNotifiedVersionCode", value).apply()
+        }
+
     val isLoggedIn: Boolean
         get() = !token.isNullOrBlank()
 

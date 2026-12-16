@@ -4,7 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GorHomeHub — {% block title %}{{ household.name }}{% endblock %}</title>
-  <link rel="stylesheet" href="/static/style.css?v=pastel1">
+  <link rel="stylesheet" href="/static/style.css?v=theme2">
+  <script>
+    try { if (localStorage.getItem("ghh-theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch (e) {}
+  </script>
 </head>
 <body>
   <header class="top">
@@ -13,12 +16,15 @@
         <p class="eyebrow">Домашний хаб</p>
         <h1>{{ household.name }}</h1>
       </div>
-      {% if current_user %}
-      <form method="post" action="/logout" class="who">
-        <a href="/settings">{{ current_user.display_name }}</a>
-        <button type="submit" class="ghost">Выйти</button>
-      </form>
-      {% endif %}
+      <div class="who">
+        {% include "_theme_toggle.html" %}
+        {% if current_user %}
+        <form method="post" action="/logout" class="who">
+          <a href="/settings">{{ current_user.display_name }}</a>
+          <button type="submit" class="ghost">Выйти</button>
+        </form>
+        {% endif %}
+      </div>
     </div>
     <nav class="tabs" aria-label="Разделы">
       <a href="/tv" class="tab {% if tab == 'tv' %}is-active{% endif %}">Доска</a>
@@ -45,5 +51,6 @@
   <main>
     {% block content %}{% endblock %}
   </main>
+  <script src="/static/theme.js?v=theme2"></script>
 </body>
 </html>

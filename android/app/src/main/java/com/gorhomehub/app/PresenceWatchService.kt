@@ -45,6 +45,7 @@ class PresenceWatchService : Service() {
                 runCatching { HomeWidget.sync(app) }
                 runCatching { ReminderPoller.poll(app) }
                 runCatching { NoticePoller.poll(app) }
+                runCatching { UpdatePoller.poll(app) }
                 delay(20_000)
             }
         }

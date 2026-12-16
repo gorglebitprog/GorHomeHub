@@ -26,7 +26,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Refresh
@@ -65,6 +67,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -159,6 +162,7 @@ fun HubApp(vm: HubViewModel) {
                 },
                 actions = {
                     HubStatusDot(online = !vm.state.hubSleeping)
+                    ThemeIconButton(vm.state.darkTheme) { vm.setDarkTheme(!vm.state.darkTheme) }
                     IconButton(onClick = vm::refresh) {
                         Icon(Icons.Outlined.Refresh, contentDescription = "Обновить")
                     }
@@ -250,8 +254,17 @@ private fun LoginScreen(vm: HubViewModel) {
             .padding(24.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("Домашний хаб", style = MaterialTheme.typography.labelMedium)
-        Text("Вход", style = MaterialTheme.typography.headlineLarge)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column {
+                Text("Домашний хаб", style = MaterialTheme.typography.labelMedium)
+                Text("Вход", style = MaterialTheme.typography.headlineLarge)
+            }
+            ThemeIconButton(state.darkTheme) { vm.setDarkTheme(!state.darkTheme) }
+        }
         Spacer(Modifier.height(20.dp))
         OutlinedTextField(
             value = state.homeUrl,
@@ -330,6 +343,22 @@ private fun SettingsScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
         }
         if (state.settingsSaved) {
             item { Text("Сохранено", color = MaterialTheme.colorScheme.primary) }
+        }
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Оформление", style = MaterialTheme.typography.titleMedium)
+                    Text("Тема сохраняется на этом телефоне.", style = MaterialTheme.typography.bodySmall)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(if (state.darkTheme) "Тёмная тема" else "Светлая тема")
+                        ThemeIconButton(state.darkTheme) { vm.setDarkTheme(!state.darkTheme) }
+                    }
+                }
+            }
         }
         item {
             Card(Modifier.fillMaxWidth()) {
@@ -783,24 +812,38 @@ private fun FamilyScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Добавить человека", style = MaterialTheme.typography.titleMedium)
-                        OutlinedTextField(state.personName, vm::onPersonName, label = { Text("Имя") }, placeholder = { Text("Папа") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(state.personLogin, vm::onPersonLogin, label = { Text("Логин") }, placeholder = { Text("dad") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        ChoiceField(
-                            label = "Роль",
-                            value = titles[state.personRole] ?: state.personRole,
-                            options = state.roles.map { it.code to it.title }.ifEmpty { listOf("member" to "Член семьи") },
-                            onPick = vm::onPersonRole,
-                        )
-                        OutlinedTextField(
-                            state.personPassword,
-                            vm::onPersonPassword,
-                            label = { Text("Пароль") },
-                            singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Button(onClick = vm::addPerson, enabled = !state.loading, modifier = Modifier.fillMaxWidth()) { Text("Добавить") }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(onClick = vm::togglePersonComposer),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "Добавить человека",
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(if (state.personComposerOpen) "Свернуть" else "Открыть")
+                        }
+                        if (state.personComposerOpen) {
+                            OutlinedTextField(state.personName, vm::onPersonName, label = { Text("Имя") }, placeholder = { Text("Папа") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(state.personLogin, vm::onPersonLogin, label = { Text("Логин") }, placeholder = { Text("dad") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            ChoiceField(
+                                label = "Роль",
+                                value = titles[state.personRole] ?: state.personRole,
+                                options = state.roles.map { it.code to it.title }.ifEmpty { listOf("member" to "Член семьи") },
+                                onPick = vm::onPersonRole,
+                            )
+                            OutlinedTextField(
+                                state.personPassword,
+                                vm::onPersonPassword,
+                                label = { Text("Пароль") },
+                                singleLine = true,
+                                visualTransformation = PasswordVisualTransformation(),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Button(onClick = vm::addPerson, enabled = !state.loading, modifier = Modifier.fillMaxWidth()) { Text("Добавить") }
+                        }
                     }
                 }
             }
@@ -825,13 +868,28 @@ private fun FamilyScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
                                 }
                             }
                         }
-                        OutlinedTextField(state.roleTitle, vm::onRoleTitle, label = { Text("Название") }, placeholder = { Text("Бабушка") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(state.roleCode, vm::onRoleCode, label = { Text("Код") }, placeholder = { Text("grandma") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = state.roleSeesFamily, onCheckedChange = vm::onRoleSeesFamily)
-                            Text("видит вкладку «Семья»")
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(onClick = vm::toggleRoleComposer),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "Добавить роль",
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(if (state.roleComposerOpen) "Свернуть" else "Открыть")
                         }
-                        Button(onClick = vm::addRole, enabled = !state.loading, modifier = Modifier.fillMaxWidth()) { Text("Добавить роль") }
+                        if (state.roleComposerOpen) {
+                            OutlinedTextField(state.roleTitle, vm::onRoleTitle, label = { Text("Название") }, placeholder = { Text("Бабушка") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(state.roleCode, vm::onRoleCode, label = { Text("Код") }, placeholder = { Text("grandma") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = state.roleSeesFamily, onCheckedChange = vm::onRoleSeesFamily)
+                                Text("видит вкладку «Семья»")
+                            }
+                            Button(onClick = vm::addRole, enabled = !state.loading, modifier = Modifier.fillMaxWidth()) { Text("Добавить роль") }
+                        }
                         val pending = dropRole
                         if (pending != null) {
                             AlertDialog(
@@ -1011,14 +1069,16 @@ private fun DayCell(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val eventFill = events.firstOrNull()?.let { eventPastel(it.id) }
+    val scheme = MaterialTheme.colorScheme
+    val dark = scheme.background.luminance() < 0.4f
+    val eventFill = events.firstOrNull()?.let { eventPastel(it.id, dark) }
     val bg = when {
         eventFill != null -> eventFill
-        !inMonth -> Color(0xFFF3F0EA)
-        else -> Color.White
+        !inMonth -> scheme.surfaceContainerLow
+        else -> scheme.surfaceContainerLowest
     }
-    val ink = if (inMonth) MaterialTheme.colorScheme.onSurface else Color(0xFF8A8378)
-    val border = if (picked || today) MaterialTheme.colorScheme.primary else Color(0xFFE4DDD2)
+    val ink = if (inMonth) scheme.onSurface else scheme.onSurfaceVariant
+    val border = if (picked || today) scheme.primary else scheme.outlineVariant
     Column(
         modifier = modifier
             .heightIn(min = 64.dp)
@@ -1460,10 +1520,31 @@ private val eventPastels = listOf(
     Color(0xFFD8F0EA),
 )
 
-private fun eventPastel(id: Int): Color {
-    val size = eventPastels.size
-    val index = ((id % size) + size) % size
-    return eventPastels[index]
+private val eventPastelsDark = listOf(
+    Color(0xFF5A3333),
+    Color(0xFF5A4328),
+    Color(0xFF4A4830),
+    Color(0xFF2E4A32),
+    Color(0xFF2A3E52),
+    Color(0xFF3E3254),
+    Color(0xFF5A3348),
+    Color(0xFF2A4842),
+)
+
+private fun eventPastel(id: Int, dark: Boolean): Color {
+    val palette = if (dark) eventPastelsDark else eventPastels
+    val index = ((id % palette.size) + palette.size) % palette.size
+    return palette[index]
+}
+
+@Composable
+private fun ThemeIconButton(dark: Boolean, onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(
+            if (dark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+            contentDescription = if (dark) "Светлая тема" else "Тёмная тема",
+        )
+    }
 }
 
 private fun railColor(tone: Int, onEvent: Boolean): Color {

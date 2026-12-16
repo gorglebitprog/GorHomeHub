@@ -13,7 +13,9 @@ object ArrivalNotifier {
     const val WATCH_CHANNEL = "watch"
     const val ARRIVAL_CHANNEL = "arrivals"
     const val TASK_CHANNEL = "tasks"
+    const val UPDATE_CHANNEL = "updates"
     const val WATCH_ID = 11
+    const val UPDATE_ID = 12
 
     fun ensureChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -25,6 +27,9 @@ object ArrivalNotifier {
         )
         manager.createNotificationChannel(
             NotificationChannel(TASK_CHANNEL, "Задачи", NotificationManager.IMPORTANCE_HIGH),
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(UPDATE_CHANNEL, "Обновления", NotificationManager.IMPORTANCE_HIGH),
         )
     }
 
@@ -79,6 +84,25 @@ object ArrivalNotifier {
         if (canNotify(context)) {
             NotificationManagerCompat.from(context).notify(3000 + reminderId, notification)
         }
+    }
+
+    fun appUpdate(context: Context, versionName: String) {
+        ensureChannels(context)
+        val label = versionName.ifBlank { "новее" }
+        val notification = NotificationCompat.Builder(context, UPDATE_CHANNEL)
+            .setSmallIcon(R.drawable.ic_launcher_online)
+            .setContentTitle("Новая версия")
+            .setContentText("Вышла $label. Можно обновить приложение.")
+            .setAutoCancel(true)
+            .setContentIntent(openApp(context))
+            .build()
+        if (canNotify(context)) {
+            NotificationManagerCompat.from(context).notify(UPDATE_ID, notification)
+        }
+    }
+
+    fun clearAppUpdate(context: Context) {
+        NotificationManagerCompat.from(context).cancel(UPDATE_ID)
     }
 
     fun taskFinished(context: Context, title: String, from: String?, kind: String, noticeId: Int) {

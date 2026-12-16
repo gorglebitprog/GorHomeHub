@@ -64,8 +64,9 @@
 </section>
 {% endif %}
 
-<section class="card">
-  <h2>Добавить человека</h2>
+<section class="card composer">
+  <details {% if error in ["Неизвестная роль", "Пароль — минимум 4 символа", "Такой login уже есть", "Добавлять людей может только администратор"] %}open{% endif %}>
+    <summary>Добавить человека</summary>
   <form method="post" action="/web/users" class="stack">
     <label>Имя
       <input name="display_name" required maxlength="100" placeholder="Папа">
@@ -87,6 +88,7 @@
     </label>
     <button type="submit">Добавить</button>
   </form>
+  </details>
 </section>
 
 <section class="card">
@@ -109,19 +111,24 @@
     {% endfor %}
   </ul>
   {% endif %}
-  <form method="post" action="/web/roles" class="stack" style="margin-top:14px">
-    <label>Название
-      <input name="title" required maxlength="80" placeholder="Бабушка">
-    </label>
-    <label>Код
-      <input name="code" required maxlength="20" placeholder="grandma">
-    </label>
-    <label class="check">
-      <input type="checkbox" name="see_family" value="1">
-      видит вкладку «Семья»
-    </label>
-    <button type="submit">Добавить роль</button>
-  </form>
+  <div class="composer" style="margin-top:14px">
+    <details {% if error in ["Код роли: латиница, цифры, подчёркивание", "Нужно название роли", "Такая роль уже есть"] %}open{% endif %}>
+      <summary>Добавить роль</summary>
+      <form method="post" action="/web/roles" class="stack">
+        <label>Название
+          <input name="title" required maxlength="80" placeholder="Бабушка">
+        </label>
+        <label>Код
+          <input name="code" required maxlength="20" placeholder="grandma">
+        </label>
+        <label class="check">
+          <input type="checkbox" name="see_family" value="1">
+          видит вкладку «Семья»
+        </label>
+        <button type="submit">Добавить роль</button>
+      </form>
+    </details>
+  </div>
 </section>
 {% endif %}
 {% endblock %}

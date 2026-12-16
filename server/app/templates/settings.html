@@ -3,6 +3,12 @@
 {% block content %}
 <div class="grid settings-grid">
   <section class="card">
+    <h2>Оформление</h2>
+    <p class="empty">Тема сохраняется в этом браузере.</p>
+    {% include "_theme_toggle.html" %}
+  </section>
+
+  <section class="card">
     <h2>Моя учётка</h2>
     {% if current_user %}
     <form method="post" action="/web/settings/account" class="stack">

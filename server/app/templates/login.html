@@ -4,12 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GorHomeHub — вход</title>
-  <link rel="stylesheet" href="/static/style.css?v=board1">
+  <link rel="stylesheet" href="/static/style.css?v=theme2">
+  <script>
+    try { if (localStorage.getItem("ghh-theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch (e) {}
+  </script>
 </head>
 <body>
   <main class="login">
     <p class="eyebrow">Домашний хаб</p>
     <h1>{% if needs_setup %}Первый админ{% else %}Вход{% endif %}</h1>
+    <p class="login-theme">{% include "_theme_toggle.html" %}</p>
     {% if error %}
     <p class="banner" role="alert">{{ error }}</p>
     {% endif %}
@@ -29,5 +33,6 @@
       <button type="submit">{% if needs_setup %}Создать и войти{% else %}Войти{% endif %}</button>
     </form>
   </main>
+  <script src="/static/theme.js?v=theme2"></script>
 </body>
 </html>
