@@ -10,12 +10,12 @@ __pycache__/
 .idea/
 .vscode/
 android/.gradle/
+android/.kotlin/
 android/build/
 android/app/build/
 android/local.properties
 *.apk
-server/data/app/
+server/data/
 *.hprof
-server/data/*.log
 *.aab
 *.iml
