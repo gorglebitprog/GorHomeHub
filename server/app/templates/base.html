@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GorHomeHub — {% block title %}{{ household.name }}{% endblock %}</title>
-  <link rel="stylesheet" href="/static/style.css?v=theme2">
+  <link rel="stylesheet" href="/static/style.css?v=theme3">
   <script>
     try { if (localStorage.getItem("ghh-theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch (e) {}
   </script>
@@ -17,7 +17,6 @@
         <h1>{{ household.name }}</h1>
       </div>
       <div class="who">
-        {% include "_theme_toggle.html" %}
         {% if current_user %}
         <form method="post" action="/logout" class="who">
           <a href="/settings">{{ current_user.display_name }}</a>
@@ -51,6 +50,6 @@
   <main>
     {% block content %}{% endblock %}
   </main>
-  <script src="/static/theme.js?v=theme2"></script>
+  <script src="/static/theme.js?v=theme3"></script>
 </body>
 </html>

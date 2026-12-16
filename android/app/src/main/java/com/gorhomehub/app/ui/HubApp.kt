@@ -163,7 +163,6 @@ fun HubApp(vm: HubViewModel) {
                 },
                 actions = {
                     HubStatusDot(online = !vm.state.hubSleeping)
-                    ThemeIconButton(vm.state.darkTheme) { vm.setDarkTheme(!vm.state.darkTheme) }
                     IconButton(onClick = vm::refresh) {
                         Icon(Icons.Outlined.Refresh, contentDescription = "Обновить")
                     }
@@ -255,17 +254,8 @@ private fun LoginScreen(vm: HubViewModel) {
             .padding(24.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column {
-                Text("Домашний хаб", style = MaterialTheme.typography.labelMedium)
-                Text("Вход", style = MaterialTheme.typography.headlineLarge)
-            }
-            ThemeIconButton(state.darkTheme) { vm.setDarkTheme(!state.darkTheme) }
-        }
+        Text("Домашний хаб", style = MaterialTheme.typography.labelMedium)
+        Text("Вход", style = MaterialTheme.typography.headlineLarge)
         Spacer(Modifier.height(20.dp))
         OutlinedTextField(
             value = state.homeUrl,

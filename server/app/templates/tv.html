@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="refresh" content="30">
   <title>{{ household.name }} — доска</title>
-  <link rel="stylesheet" href="/static/style.css?v=theme2">
+  <link rel="stylesheet" href="/static/style.css?v=theme3">
   <script>
     try { if (localStorage.getItem("ghh-theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch (e) {}
   </script>
@@ -17,7 +17,6 @@
         <p class="eyebrow">Доска</p>
         <h1>{{ household.name }}</h1>
         <a class="board-link" href="/dela">К задачам</a>
-        {% include "_theme_toggle.html" %}
       </div>
       <div class="board-clock">
         <strong id="clock">{{ board.clock }}</strong>
@@ -104,6 +103,6 @@
     tick();
     setInterval(tick, 10000);
   </script>
-  <script src="/static/theme.js?v=theme2"></script>
+  <script src="/static/theme.js?v=theme3"></script>
 </body>
 </html>
