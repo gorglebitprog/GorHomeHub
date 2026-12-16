@@ -37,7 +37,14 @@ from app.models import (
 )
 from app.hotspot import normalize_mac
 from app.routers.events import to_out
-from app.routers.tasks import change_task_status, clean_repeat, purge_archived_task, record_reminder, task_readable
+from app.routers.tasks import (
+    change_task_status,
+    clean_repeat,
+    purge_archived_task,
+    record_reminder,
+    roll_overdue_tasks,
+    task_readable,
+)
 from app.routers.presence import presence as load_presence
 from app.settings_store import get_router_config, get_setting, set_setting
 from app.tailscale import tailscale_ipv4
@@ -56,6 +63,7 @@ def _ctx(
     ok: str | None = None,
 ) -> dict:
     household = seed_default_household(db)
+    roll_overdue_tasks(db)
     households = db.query(Household).order_by(Household.id).all()
     people = db.query(User).order_by(User.id).all()
     tasks = (

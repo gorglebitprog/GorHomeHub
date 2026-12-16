@@ -8,6 +8,8 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 object LauncherIcon : Application.ActivityLifecycleCallbacks {
     private const val PREF_ONLINE = "launcherOnline"
@@ -38,7 +40,20 @@ object LauncherIcon : Application.ActivityLifecycleCallbacks {
             app = appContext
             pending = update(pending ?: stored(appContext))
         }
-        main.post { flush() }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            flush()
+            return
+        }
+        // The background ping must finish the icon swap before the process is allowed to die.
+        val done = CountDownLatch(1)
+        main.post {
+            try {
+                flush()
+            } finally {
+                done.countDown()
+            }
+        }
+        done.await(30, TimeUnit.SECONDS)
     }
 
     override fun onActivityStarted(activity: Activity) {
@@ -103,16 +118,15 @@ object LauncherIcon : Application.ActivityLifecycleCallbacks {
         val pm = context.packageManager
         val target = alias(want)
         aliases().forEach { name ->
-            val state = if (name == target) {
+            val enable = name == target
+            val component = ComponentName(context, name)
+            if (isEnabled(pm, component, name == ONLINE) == enable) return@forEach
+            val state = if (enable) {
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED
             } else {
                 PackageManager.COMPONENT_ENABLED_STATE_DISABLED
             }
-            pm.setComponentEnabledSetting(
-                ComponentName(context, name),
-                state,
-                PackageManager.DONT_KILL_APP,
-            )
+            pm.setComponentEnabledSetting(component, state, PackageManager.DONT_KILL_APP)
         }
         prefs.edit().putBoolean(PREF_ONLINE, want.online).putInt(PREF_COUNT, want.count).apply()
         return true

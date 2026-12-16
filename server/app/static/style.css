@@ -399,8 +399,6 @@ button.theme-toggle:hover { background: var(--paper); }
 html[data-theme="dark"] .theme-icon-moon { display: none; }
 html[data-theme="dark"] .theme-icon-sun { display: block; }
 
-.login-theme { margin: 0 0 16px; }
-
 .cal-nav {
   display: flex;
   align-items: center;
@@ -602,8 +600,6 @@ html[data-theme="dark"] .cal-day.is-event .cal-more {
   color: var(--accent);
   font-size: 14px;
 }
-
-.board-head .theme-toggle { margin-top: 10px; }
 
 .board-grid {
   flex: 1;
