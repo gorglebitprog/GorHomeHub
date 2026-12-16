@@ -52,7 +52,6 @@ data class HubUiState(
     val taskRepeatDays: String = "",
     val taskComposerOpen: Boolean = false,
     val personComposerOpen: Boolean = false,
-    val roleComposerOpen: Boolean = false,
     val taskScope: String = "active",
     val taskWho: String = "all",
     val taskHighOnly: Boolean = false,
@@ -100,9 +99,6 @@ data class HubUiState(
     val personLogin: String = "",
     val personRole: String = "member",
     val personPassword: String = "",
-    val roleTitle: String = "",
-    val roleCode: String = "",
-    val roleSeesFamily: Boolean = false,
     val darkTheme: Boolean = false,
 )
 
@@ -199,10 +195,6 @@ class HubViewModel(
 
     fun togglePersonComposer() {
         state = state.copy(personComposerOpen = !state.personComposerOpen)
-    }
-
-    fun toggleRoleComposer() {
-        state = state.copy(roleComposerOpen = !state.roleComposerOpen)
     }
 
     fun toggleRepeatDay(day: Int) {
@@ -317,7 +309,6 @@ class HubViewModel(
                     canSeeFamily = session.canSeeFamily,
                 )
                 markHub(online = true)
-                PresenceWatchService.start(app)
                 refresh()
             }.onFailure { err ->
                 val sleeping = err is HubOfflineException
@@ -334,13 +325,14 @@ class HubViewModel(
     fun signOut() {
         stopWatch()
         outbox.clear()
-        PresenceWatchService.stop(app)
+        ArrivalNotifier.clearWatchNotification(app)
         session.clearSession()
         HomeWidget.show(app, loggedIn = false, userId = 0, tasks = emptyList())
         state = HubUiState(
             homeUrl = session.homeUrl,
             remoteUrl = session.remoteUrl,
             tab = "tasks",
+            darkTheme = session.darkTheme,
         )
     }
 
@@ -350,6 +342,15 @@ class HubViewModel(
         watchJob = viewModelScope.launch {
             while (isActive) {
                 probeHub()
+                if (session.isLoggedIn && !state.hubSleeping) {
+                    withContext(Dispatchers.IO) {
+                        runCatching { ArrivalPoller.poll(app) }
+                        runCatching { ReminderPoller.poll(app) }
+                        runCatching { NoticePoller.poll(app) }
+                        runCatching { UpdatePoller.poll(app) }
+                        runCatching { HomeWidget.sync(app) }
+                    }
+                }
                 delay(5_000)
             }
         }
@@ -805,9 +806,6 @@ class HubViewModel(
     fun onPersonLogin(value: String) { state = state.copy(personLogin = value) }
     fun onPersonRole(value: String) { state = state.copy(personRole = value) }
     fun onPersonPassword(value: String) { state = state.copy(personPassword = value) }
-    fun onRoleTitle(value: String) { state = state.copy(roleTitle = value) }
-    fun onRoleCode(value: String) { state = state.copy(roleCode = value) }
-    fun onRoleSeesFamily(value: Boolean) { state = state.copy(roleSeesFamily = value) }
     fun onAccountName(value: String) { state = state.copy(accountName = value) }
     fun onAccountLogin(value: String) { state = state.copy(accountLogin = value) }
     fun onAccountPassword(value: String) { state = state.copy(accountPassword = value) }
@@ -874,19 +872,6 @@ class HubViewModel(
                 personComposerOpen = false,
             )
         }) { api.createUser(name, login, role, password) }
-    }
-
-    fun addRole() {
-        val title = state.roleTitle.trim()
-        val code = state.roleCode.trim()
-        if (title.isEmpty() || code.isEmpty()) {
-            state = state.copy(error = "Нужны название и код роли", roleComposerOpen = true)
-            return
-        }
-        val sees = state.roleSeesFamily
-        launchAdmin(after = {
-            state = state.copy(roleTitle = "", roleCode = "", roleSeesFamily = false, roleComposerOpen = false)
-        }) { api.createRole(code, title, sees) }
     }
 
     fun deleteRole(code: String) {

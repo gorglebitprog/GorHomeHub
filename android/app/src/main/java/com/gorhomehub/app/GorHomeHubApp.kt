@@ -16,6 +16,8 @@ class GorHomeHubApp : Application() {
         LauncherIcon.install(this)
         session = SessionStore(this)
         api = HubApi(session)
+        ArrivalNotifier.ensureChannels(this)
+        ArrivalNotifier.clearWatchNotification(this)
         HubPingWorker.schedule(this)
         WorkManager.getInstance(this).enqueueUniqueWork(
             "hub-ping-now",

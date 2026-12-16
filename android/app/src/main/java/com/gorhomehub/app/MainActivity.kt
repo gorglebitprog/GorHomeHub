@@ -25,9 +25,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         val app = application as GorHomeHubApp
-        if (app.session.isLoggedIn) {
-            runCatching { PresenceWatchService.start(app) }
-        }
+        ArrivalNotifier.clearWatchNotification(app)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -10,7 +10,6 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 
 object ArrivalNotifier {
-    const val WATCH_CHANNEL = "watch"
     const val ARRIVAL_CHANNEL = "arrivals"
     const val TASK_CHANNEL = "tasks"
     const val UPDATE_CHANNEL = "updates"
@@ -19,9 +18,6 @@ object ArrivalNotifier {
 
     fun ensureChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(
-            NotificationChannel(WATCH_CHANNEL, "Слежение за домом", NotificationManager.IMPORTANCE_LOW),
-        )
         manager.createNotificationChannel(
             NotificationChannel(ARRIVAL_CHANNEL, "Кто пришёл", NotificationManager.IMPORTANCE_HIGH),
         )
@@ -33,14 +29,9 @@ object ArrivalNotifier {
         )
     }
 
-    fun watchNotification(context: Context) =
-        NotificationCompat.Builder(context, WATCH_CHANNEL)
-            .setSmallIcon(R.drawable.ic_launcher_online)
-            .setContentTitle("GorHomeHub")
-            .setContentText("Сообщим, когда кто-то придёт домой")
-            .setOngoing(true)
-            .setContentIntent(openApp(context))
-            .build()
+    fun clearWatchNotification(context: Context) {
+        NotificationManagerCompat.from(context).cancel(WATCH_ID)
+    }
 
     fun arrived(context: Context, name: String, eventId: Int) {
         val notification = NotificationCompat.Builder(context, ARRIVAL_CHANNEL)

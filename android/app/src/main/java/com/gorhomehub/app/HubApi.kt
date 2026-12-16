@@ -73,13 +73,6 @@ data class AccountWrite(
 )
 
 @Serializable
-data class RoleWrite(
-    val code: String,
-    val title: String,
-    val see_family: Boolean = false,
-)
-
-@Serializable
 data class UserDto(
     val id: Int,
     val household_id: Int,
@@ -331,11 +324,6 @@ class HubApi(private val session: SessionStore) {
     fun updateAccount(displayName: String, login: String, password: String): UserDto {
         val body = json.encodeToString(AccountWrite(displayName, login, password))
         return parse { base -> request(base, "/auth/me", body.toRequestBody(media), "PATCH") }
-    }
-
-    fun createRole(code: String, title: String, seeFamily: Boolean): RoleDto {
-        val body = json.encodeToString(RoleWrite(code, title, seeFamily))
-        return parse { base -> request(base, "/roles", body.toRequestBody(media), "POST") }
     }
 
     fun deleteRole(code: String) {

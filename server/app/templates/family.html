@@ -111,24 +111,6 @@
     {% endfor %}
   </ul>
   {% endif %}
-  <div class="composer" style="margin-top:14px">
-    <details {% if error in ["Код роли: латиница, цифры, подчёркивание", "Нужно название роли", "Такая роль уже есть"] %}open{% endif %}>
-      <summary>Добавить роль</summary>
-      <form method="post" action="/web/roles" class="stack">
-        <label>Название
-          <input name="title" required maxlength="80" placeholder="Бабушка">
-        </label>
-        <label>Код
-          <input name="code" required maxlength="20" placeholder="grandma">
-        </label>
-        <label class="check">
-          <input type="checkbox" name="see_family" value="1">
-          видит вкладку «Семья»
-        </label>
-        <button type="submit">Добавить роль</button>
-      </form>
-    </details>
-  </div>
 </section>
 {% endif %}
 {% endblock %}
