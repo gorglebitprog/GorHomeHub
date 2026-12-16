@@ -1,9 +1,6 @@
 package com.gorhomehub.app
 
 import android.app.Application
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
 
 class GorHomeHubApp : Application() {
     lateinit var session: SessionStore
@@ -19,10 +16,5 @@ class GorHomeHubApp : Application() {
         ArrivalNotifier.ensureChannels(this)
         ArrivalNotifier.clearWatchNotification(this)
         HubPingWorker.schedule(this)
-        WorkManager.getInstance(this).enqueueUniqueWork(
-            "hub-ping-now",
-            ExistingWorkPolicy.KEEP,
-            OneTimeWorkRequestBuilder<HubPingWorker>().build(),
-        )
     }
 }

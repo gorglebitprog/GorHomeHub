@@ -24,6 +24,30 @@ router = APIRouter(prefix="/tasks", tags=["tasks"])
 FEED_PAGE = 50
 
 
+def roll_overdue_tasks(db: Session) -> None:
+    """Open tasks whose day already passed move onto today. The task stays one task."""
+    today = date.today()
+    midnight = datetime.combine(today, time.min)
+    rows = (
+        db.query(Task)
+        .filter(Task.archived.is_(False))
+        .filter(Task.status == TaskStatus.open.value)
+        .filter(Task.due_at.is_not(None))
+        .filter(Task.due_at < midnight)
+        .all()
+    )
+    if not rows:
+        return
+    for task in rows:
+        due = task.due_at
+        if due is None:
+            continue
+        if task.repeat_rule == "weekly" and not (task.repeat_days or "").strip():
+            task.repeat_days = str(due.date().isoweekday())
+        task.due_at = datetime.combine(today, due.time())
+    db.commit()
+
+
 def task_readable(db: Session, task: Task, actor: User | None) -> bool:
     if actor is not None and is_admin(actor, db):
         return True
@@ -200,6 +224,7 @@ def list_tasks(
     status: str | None = Query(default=None),
     db: Session = Depends(get_db),
 ) -> list[Task]:
+    roll_overdue_tasks(db)
     query = db.query(Task).options(joinedload(Task.creator))
     actor = getattr(request.state, "user", None)
     if actor is None:

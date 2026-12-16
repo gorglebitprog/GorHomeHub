@@ -40,7 +40,7 @@ async def _watch_presence() -> None:
             await asyncio.to_thread(_poll_presence)
         except Exception:
             log.exception("presence watch failed")
-        await asyncio.sleep(20)
+        await asyncio.sleep(5)
 
 
 def _poll_presence() -> None:
