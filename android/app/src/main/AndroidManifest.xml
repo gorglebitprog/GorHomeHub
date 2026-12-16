@@ -69,5 +69,2605 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline1"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_1"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_1"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline2"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_2"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_2"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline3"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_3"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_3"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline4"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_4"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_4"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline5"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_5"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_5"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline6"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_6"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_6"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline7"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_7"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_7"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline8"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_8"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_8"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline9"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_9"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_9"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline10"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_10"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_10"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline11"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_11"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_11"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline12"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_12"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_12"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline13"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_13"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_13"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline14"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_14"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_14"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline15"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_15"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_15"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline16"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_16"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_16"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline17"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_17"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_17"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline18"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_18"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_18"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline19"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_19"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_19"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline20"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_20"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_20"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline21"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_21"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_21"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline22"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_22"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_22"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline23"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_23"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_23"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline24"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_24"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_24"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline25"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_25"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_25"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline26"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_26"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_26"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline27"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_27"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_27"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline28"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_28"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_28"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline29"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_29"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_29"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline30"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_30"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_30"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline31"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_31"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_31"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline32"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_32"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_32"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline33"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_33"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_33"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline34"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_34"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_34"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline35"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_35"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_35"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline36"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_36"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_36"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline37"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_37"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_37"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline38"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_38"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_38"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline39"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_39"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_39"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline40"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_40"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_40"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline41"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_41"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_41"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline42"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_42"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_42"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline43"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_43"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_43"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline44"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_44"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_44"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline45"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_45"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_45"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline46"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_46"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_46"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline47"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_47"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_47"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline48"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_48"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_48"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline49"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_49"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_49"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline50"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_50"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_50"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline51"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_51"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_51"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline52"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_52"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_52"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline53"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_53"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_53"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline54"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_54"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_54"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline55"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_55"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_55"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline56"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_56"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_56"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline57"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_57"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_57"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline58"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_58"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_58"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline59"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_59"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_59"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline60"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_60"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_60"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline61"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_61"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_61"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline62"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_62"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_62"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline63"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_63"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_63"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline64"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_64"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_64"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline65"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_65"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_65"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline66"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_66"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_66"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline67"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_67"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_67"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline68"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_68"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_68"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline69"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_69"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_69"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline70"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_70"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_70"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline71"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_71"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_71"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline72"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_72"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_72"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline73"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_73"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_73"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline74"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_74"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_74"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline75"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_75"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_75"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline76"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_76"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_76"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline77"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_77"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_77"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline78"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_78"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_78"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline79"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_79"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_79"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline80"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_80"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_80"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline81"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_81"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_81"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline82"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_82"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_82"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline83"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_83"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_83"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline84"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_84"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_84"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline85"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_85"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_85"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline86"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_86"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_86"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline87"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_87"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_87"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline88"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_88"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_88"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline89"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_89"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_89"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline90"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_90"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_90"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline91"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_91"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_91"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline92"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_92"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_92"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline93"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_93"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_93"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline94"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_94"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_94"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline95"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_95"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_95"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline96"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_96"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_96"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline97"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_97"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_97"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline98"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_98"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_98"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline99"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_99"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_99"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOnline99Plus"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_online_99plus"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_online_99plus"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline1"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_1"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_1"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline2"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_2"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_2"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline3"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_3"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_3"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline4"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_4"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_4"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline5"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_5"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_5"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline6"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_6"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_6"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline7"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_7"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_7"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline8"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_8"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_8"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline9"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_9"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_9"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline10"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_10"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_10"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline11"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_11"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_11"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline12"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_12"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_12"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline13"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_13"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_13"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline14"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_14"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_14"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline15"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_15"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_15"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline16"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_16"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_16"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline17"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_17"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_17"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline18"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_18"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_18"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline19"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_19"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_19"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline20"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_20"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_20"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline21"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_21"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_21"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline22"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_22"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_22"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline23"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_23"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_23"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline24"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_24"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_24"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline25"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_25"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_25"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline26"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_26"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_26"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline27"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_27"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_27"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline28"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_28"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_28"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline29"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_29"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_29"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline30"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_30"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_30"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline31"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_31"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_31"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline32"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_32"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_32"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline33"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_33"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_33"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline34"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_34"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_34"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline35"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_35"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_35"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline36"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_36"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_36"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline37"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_37"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_37"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline38"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_38"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_38"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline39"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_39"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_39"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline40"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_40"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_40"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline41"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_41"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_41"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline42"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_42"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_42"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline43"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_43"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_43"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline44"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_44"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_44"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline45"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_45"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_45"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline46"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_46"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_46"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline47"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_47"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_47"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline48"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_48"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_48"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline49"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_49"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_49"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline50"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_50"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_50"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline51"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_51"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_51"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline52"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_52"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_52"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline53"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_53"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_53"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline54"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_54"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_54"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline55"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_55"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_55"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline56"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_56"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_56"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline57"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_57"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_57"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline58"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_58"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_58"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline59"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_59"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_59"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline60"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_60"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_60"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline61"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_61"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_61"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline62"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_62"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_62"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline63"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_63"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_63"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline64"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_64"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_64"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline65"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_65"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_65"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline66"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_66"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_66"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline67"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_67"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_67"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline68"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_68"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_68"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline69"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_69"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_69"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline70"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_70"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_70"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline71"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_71"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_71"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline72"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_72"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_72"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline73"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_73"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_73"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline74"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_74"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_74"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline75"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_75"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_75"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline76"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_76"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_76"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline77"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_77"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_77"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline78"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_78"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_78"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline79"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_79"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_79"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline80"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_80"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_80"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline81"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_81"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_81"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline82"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_82"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_82"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline83"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_83"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_83"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline84"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_84"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_84"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline85"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_85"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_85"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline86"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_86"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_86"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline87"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_87"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_87"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline88"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_88"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_88"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline89"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_89"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_89"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline90"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_90"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_90"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline91"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_91"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_91"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline92"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_92"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_92"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline93"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_93"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_93"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline94"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_94"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_94"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline95"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_95"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_95"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline96"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_96"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_96"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline97"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_97"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_97"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline98"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_98"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_98"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline99"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_99"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_99"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOffline99Plus"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_offline_99plus"
+            android:label="GorHomeHub"
+            android:roundIcon="@drawable/ic_launcher_offline_99plus"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
     </application>
 </manifest>
