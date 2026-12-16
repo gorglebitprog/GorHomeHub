@@ -35,7 +35,7 @@ object ArrivalNotifier {
 
     fun arrived(context: Context, name: String, eventId: Int) {
         val notification = NotificationCompat.Builder(context, ARRIVAL_CHANNEL)
-            .setSmallIcon(R.drawable.ic_launcher_online)
+            .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle("$name дома")
             .setContentText("Появился в домашнем Wi‑Fi")
             .setAutoCancel(true)
@@ -52,7 +52,7 @@ object ArrivalNotifier {
     fun taskForYou(context: Context, title: String, from: String?, taskId: Int) {
         val who = from?.takeIf { it.isNotBlank() }
         val notification = NotificationCompat.Builder(context, TASK_CHANNEL)
-            .setSmallIcon(R.drawable.ic_launcher_online)
+            .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle(if (who == null) "Тебе задача" else "$who дал задачу")
             .setContentText(title)
             .setAutoCancel(true)
@@ -66,7 +66,7 @@ object ArrivalNotifier {
     fun taskReminder(context: Context, title: String, from: String?, reminderId: Int) {
         val who = from?.takeIf { it.isNotBlank() }
         val notification = NotificationCompat.Builder(context, TASK_CHANNEL)
-            .setSmallIcon(R.drawable.ic_launcher_online)
+            .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle(if (who == null) "Напоминание" else "$who напоминает")
             .setContentText(title)
             .setAutoCancel(true)
@@ -81,7 +81,7 @@ object ArrivalNotifier {
         ensureChannels(context)
         val label = versionName.ifBlank { "новее" }
         val notification = NotificationCompat.Builder(context, UPDATE_CHANNEL)
-            .setSmallIcon(R.drawable.ic_launcher_online)
+            .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle("Новая версия")
             .setContentText("Вышла $label. Можно обновить приложение.")
             .setAutoCancel(true)
@@ -100,7 +100,7 @@ object ArrivalNotifier {
         val who = from?.takeIf { it.isNotBlank() }
         val headline = if (kind == "review") "К проверке" else "Задача сделана"
         val notification = NotificationCompat.Builder(context, TASK_CHANNEL)
-            .setSmallIcon(R.drawable.ic_launcher_online)
+            .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle(headline)
             .setContentText(if (who == null) title else "$who · $title")
             .setAutoCancel(true)
