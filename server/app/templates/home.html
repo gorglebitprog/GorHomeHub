@@ -24,20 +24,4 @@
     {% endfor %}
   </ul>
 </section>
-{% if presence.unknown_hosts %}
-<section class="card">
-  <h2>В сети, но без человека</h2>
-  <p class="empty">Скопируй MAC в карточку человека на вкладке «Семья».</p>
-  <ul class="events">
-    {% for host in presence.unknown_hosts %}
-    <li>
-      <div>
-        <strong>{{ host.name }}</strong>
-        <span>{{ host.mac }} · {{ host.ip }}</span>
-      </div>
-    </li>
-    {% endfor %}
-  </ul>
-</section>
-{% endif %}
 {% endblock %}

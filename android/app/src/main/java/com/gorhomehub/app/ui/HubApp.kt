@@ -636,7 +636,6 @@ private fun SleepingBanner() {
 private fun HomeScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
     val state = vm.state
     val members = state.presence?.members.orEmpty()
-    val unknown = state.presence?.unknown_hosts.orEmpty()
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -663,20 +662,6 @@ private fun HomeScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(member.display_name, style = MaterialTheme.typography.titleSmall)
                             Text(homeLabel(member), style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-            }
-        }
-        if (unknown.isNotEmpty()) {
-            item {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("В сети, но без человека", style = MaterialTheme.typography.titleMedium)
-                        Text("Скопируй MAC в карточку человека на вкладке «Семья».", style = MaterialTheme.typography.bodySmall)
-                        unknown.forEach { host ->
-                            Text(host.name, style = MaterialTheme.typography.titleSmall)
-                            Text("${host.mac} · ${host.ip}", style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
