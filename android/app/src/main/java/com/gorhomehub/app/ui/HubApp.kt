@@ -474,8 +474,19 @@ private fun TasksScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
         if (state.loading && state.tasks.isEmpty() && !state.hubSleeping) {
             item { CircularProgressIndicator(modifier = Modifier.padding(24.dp)) }
         }
-        if (showActive && active.isEmpty() && !state.loading && !state.hubSleeping) {
-            item { Text(if (state.taskScope == "active") "Нет активных задач." else "Нет таких активных задач.") }
+        if (state.hubSleeping && state.tasks.isNotEmpty()) {
+            item { Text("Показаны задачи, сохранённые на телефоне.", style = MaterialTheme.typography.bodySmall) }
+        }
+        if (showActive && active.isEmpty() && !state.loading) {
+            item {
+                Text(
+                    when {
+                        state.hubSleeping && state.tasks.isEmpty() -> "Сохранённых задач пока нет. Список появится, когда хаб будет включён."
+                        state.taskScope == "active" -> "Нет активных задач."
+                        else -> "Нет таких активных задач."
+                    },
+                )
+            }
         }
         if (showActive) {
             items(active, key = { it.id }) { task ->

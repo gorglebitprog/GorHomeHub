@@ -38,8 +38,27 @@ class HomeWidget : AppWidgetProvider() {
                 show(app, loggedIn = false, userId = 0, tasks = emptyList())
                 return
             }
-            val tasks = runCatching { app.api.tasks() }.getOrNull() ?: return
-            TaskPoller.consider(app, tasks)
+            val cache = TaskCache(app)
+            val remote = runCatching { app.api.tasks() }.getOrNull()
+            val tasks = if (remote != null) {
+                cache.saveTasks(app.session.userId, remote)
+                remote
+            } else {
+                val cached = cache.tasks(app.session.userId)
+                if (cached.isEmpty()) return
+                val outbox = Outbox(app)
+                val dropped = outbox.pendingServerTaskDeletes()
+                val done = outbox.pendingServerTaskDones()
+                val review = outbox.pendingServerTaskReviews()
+                cached.filter { it.id !in dropped }.map {
+                    when {
+                        it.id in done -> it.copy(status = "done", archived = true)
+                        it.id in review -> it.copy(status = "review", archived = false)
+                        else -> it
+                    }
+                }
+            }
+            if (remote != null) TaskPoller.consider(app, tasks)
             show(app, loggedIn = true, userId = app.session.userId, tasks = tasks)
         }
 

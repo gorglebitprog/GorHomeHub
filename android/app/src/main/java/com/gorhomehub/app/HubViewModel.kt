@@ -110,6 +110,7 @@ class HubViewModel(
 
     private var watchJob: Job? = null
     private val outbox = Outbox(app)
+    private val taskCache = TaskCache(app)
 
     var state by mutableStateOf(
         HubUiState(
@@ -128,7 +129,9 @@ class HubViewModel(
         private set
 
     init {
-        if (outbox.list().isNotEmpty()) {
+        if (session.isLoggedIn) {
+            restoreCachedTasks()
+        } else if (outbox.list().isNotEmpty()) {
             state = state.copy(
                 tasks = mergeTasks(emptyList()),
                 events = mergeEvents(emptyList()),
@@ -325,6 +328,7 @@ class HubViewModel(
     fun signOut() {
         stopWatch()
         outbox.clear()
+        taskCache.clear(session.userId)
         ArrivalNotifier.clearWatchNotification(app)
         session.clearSession()
         HomeWidget.show(app, loggedIn = false, userId = 0, tasks = emptyList())
@@ -367,6 +371,7 @@ class HubViewModel(
         }
         markHub(online)
         if (!online) {
+            if (state.tasks.isEmpty()) restoreCachedTasks()
             if (!state.hubSleeping) {
                 state = state.copy(hubSleeping = true, loading = false)
             }
@@ -444,6 +449,8 @@ class HubViewModel(
                 }
             }.onSuccess { pack ->
                 markHub(online = true)
+                taskCache.saveTasks(session.userId, pack.tasks)
+                taskCache.saveUsers(session.userId, pack.users)
                 TaskPoller.consider(app, pack.tasks)
                 HomeWidget.show(app, loggedIn = true, userId = session.userId, tasks = pack.tasks)
                 session.adminUser = pack.isAdmin
@@ -477,6 +484,15 @@ class HubViewModel(
             }.onFailure { err ->
                 val sleeping = err is HubOfflineException
                 markHub(online = !sleeping)
+                if (sleeping && session.isLoggedIn) {
+                    restoreCachedTasks()
+                    state = state.copy(
+                        loading = false,
+                        hubSleeping = true,
+                        error = if (state.tasks.isEmpty()) human(err) else null,
+                    )
+                    return@onFailure
+                }
                 state = state.copy(
                     loading = false,
                     hubSleeping = sleeping,
@@ -518,6 +534,7 @@ class HubViewModel(
                     pendingCount = outbox.list().size,
                     routeLabel = session.routeLabel(),
                 )
+                saveVisibleTasks()
             }.onFailure { err ->
                 if (isOffline(err)) {
                     outbox.add(OutboxEntry(localId = outbox.nextId(), kind = Outbox.TASK_DELETE, taskId = task.id))
@@ -567,6 +584,7 @@ class HubViewModel(
                     routeLabel = session.routeLabel(),
                     pendingCount = outbox.list().size,
                 )
+                saveVisibleTasks()
             }.onFailure { err ->
                 if (isOffline(err)) {
                     outbox.add(OutboxEntry(localId = outbox.nextId(), kind = kind, taskId = task.id))
@@ -617,6 +635,7 @@ class HubViewModel(
                     tasks = sortTasks(listOf(created) + state.tasks),
                     routeLabel = session.routeLabel(),
                 )
+                saveVisibleTasks()
             }.onFailure { err ->
                 if (isOffline(err)) {
                     val localId = outbox.nextId()
@@ -742,6 +761,25 @@ class HubViewModel(
                 }
             }
         }
+    }
+
+    private fun restoreCachedTasks() {
+        if (!session.isLoggedIn) return
+        val cached = taskCache.tasks(session.userId)
+        val users = taskCache.users(session.userId)
+        if (cached.isEmpty() && users.isEmpty() && outbox.list().isEmpty()) return
+        val merged = mergeTasks(cached)
+        state = state.copy(
+            tasks = merged,
+            users = users.ifEmpty { state.users },
+            events = mergeEvents(state.events.filter { it.id > 0 }),
+            pendingCount = outbox.list().size,
+        )
+        HomeWidget.show(app, loggedIn = true, userId = session.userId, tasks = merged)
+    }
+
+    private fun saveVisibleTasks() {
+        taskCache.saveTasks(session.userId, state.tasks.filter { it.id > 0 })
     }
 
     private fun rememberOffline() {
