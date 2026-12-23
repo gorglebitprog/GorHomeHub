@@ -10,13 +10,16 @@ from app.db import get_db
 from app.models import (
     Household,
     Task,
+    TaskImportance,
     TaskNotice,
     TaskReminder,
     TaskStatus,
+    TaskType,
     User,
     importance_rank,
     task_visible,
 )
+from app.routers.task_types import type_or_400
 from app.schemas import TaskCreate, TaskOut, TaskUpdate
 from app.seed import seed_default_household
 
@@ -53,6 +56,48 @@ def task_readable(db: Session, task: Task, actor: User | None) -> bool:
         return True
     actor_id = actor.id if actor is not None else None
     return task_visible(task.assignee_id, task.created_by_id, actor_id)
+
+
+def task_edit_error(db: Session, task: Task, actor: User | None) -> str | None:
+    if not task_readable(db, task, actor):
+        return "Эту задачу нельзя изменить"
+    if task.archived:
+        return "Задачу из архива нельзя изменить"
+    return None
+
+
+def apply_task_content(
+    task: Task,
+    *,
+    title: str,
+    description: str | None,
+    assignee_id: int | None,
+    due_at: datetime | None,
+    importance: str,
+    needs_control: bool,
+    repeat_rule: str,
+    repeat_days: str,
+    type_id: int | None = None,
+) -> str | None:
+    title = title.strip()
+    if not title:
+        return "Нужно название задачи"
+    if importance not in {item.value for item in TaskImportance}:
+        return "Неизвестная важность"
+    rule, days = clean_repeat(repeat_rule, repeat_days)
+    if (repeat_rule or "").strip().lower() == "weekly" and not days:
+        return "Выберите дни повтора"
+    task.title = title
+    task.description = (description or "").strip() or None
+    task.assignee_id = assignee_id
+    task.due_at = due_at
+    task.importance = importance
+    task.needs_control = needs_control
+    task.repeat_rule = rule
+    task.repeat_days = days
+    task.type_id = type_id
+    task.updated_at = datetime.now(timezone.utc)
+    return None
 
 
 def change_task_status(db: Session, task: Task, actor: User | None, status: str) -> str | None:
@@ -129,6 +174,7 @@ def spawn_next_repeat(db: Session, task: Task) -> None:
             due_at=datetime.combine(nxt, clock),
             repeat_rule=task.repeat_rule,
             repeat_days=task.repeat_days or "",
+            type_id=task.type_id,
         )
     )
 
@@ -225,7 +271,7 @@ def list_tasks(
     db: Session = Depends(get_db),
 ) -> list[Task]:
     roll_overdue_tasks(db)
-    query = db.query(Task).options(joinedload(Task.creator))
+    query = db.query(Task).options(joinedload(Task.creator), joinedload(Task.task_type))
     actor = getattr(request.state, "user", None)
     if actor is None:
         query = query.filter(Task.assignee_id.is_(None))
@@ -332,6 +378,7 @@ def get_task(task_id: int, request: Request, db: Session = Depends(get_db)) -> T
 def create_task(body: TaskCreate, request: Request, db: Session = Depends(get_db)) -> Task:
     household = _household_or_404(db, body.household_id)
     _assignee_or_400(db, body.assignee_id, household.id)
+    type_or_400(db, body.type_id)
     actor = getattr(request.state, "user", None)
     rule, days = clean_repeat(body.repeat_rule, body.repeat_days)
     task = Task(
@@ -340,11 +387,12 @@ def create_task(body: TaskCreate, request: Request, db: Session = Depends(get_db
         description=body.description,
         assignee_id=body.assignee_id,
         created_by_id=actor.id if actor is not None else None,
-        due_at=body.due_at,
+        due_at=body.due_at or datetime.combine(date.today(), time(0, 0)),
         importance=body.importance.value,
         needs_control=body.needs_control,
         repeat_rule=rule,
         repeat_days=days,
+        type_id=body.type_id,
     )
     db.add(task)
     db.commit()
@@ -360,14 +408,37 @@ def update_task(task_id: int, body: TaskUpdate, request: Request, db: Session = 
         raise HTTPException(status_code=404, detail="Task not found")
 
     data = body.model_dump(exclude_unset=True)
+    content_keys = {key for key in data if key != "status"}
+    if content_keys:
+        error = task_edit_error(db, task, actor)
+        if error:
+            raise HTTPException(status_code=403, detail=error)
     if "assignee_id" in data:
         _assignee_or_400(db, data["assignee_id"], task.household_id)
+    if "type_id" in data:
+        type_or_400(db, data["type_id"])
     if "status" in data and data["status"] is not None:
         data["status"] = data["status"].value
     if "importance" in data and data["importance"] is not None:
         data["importance"] = data["importance"].value
     if "title" in data and data["title"] is not None:
         data["title"] = data["title"].strip()
+        if not data["title"]:
+            raise HTTPException(status_code=400, detail="Нужно название задачи")
+    if "description" in data:
+        text = data["description"]
+        data["description"] = (text.strip() or None) if isinstance(text, str) else None
+    if "repeat_rule" in data or "repeat_days" in data:
+        wanted_rule = data["repeat_rule"] if "repeat_rule" in data else task.repeat_rule
+        wanted_days = data["repeat_days"] if "repeat_days" in data else task.repeat_days
+        if (wanted_rule or "").strip().lower() == "weekly":
+            rule, days = clean_repeat(wanted_rule or "", wanted_days or "")
+            if not days:
+                raise HTTPException(status_code=400, detail="Выберите дни повтора")
+        else:
+            rule, days = clean_repeat(wanted_rule or "", wanted_days or "")
+        data["repeat_rule"] = rule
+        data["repeat_days"] = days
 
     status = data.pop("status", None)
     for key, value in data.items():

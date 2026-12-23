@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GorHomeHub — {% block title %}{{ household.name }}{% endblock %}</title>
-  <link rel="stylesheet" href="/static/style.css?v=theme3">
+  <link rel="stylesheet" href="/static/style.css?v=theme10">
   <script>
     try { if (localStorage.getItem("ghh-theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch (e) {}
   </script>
@@ -33,6 +33,7 @@
       {% if can_see_family %}
       <a href="/family" class="tab {% if tab == 'family' %}is-active{% endif %}">Семья</a>
       {% endif %}
+      <a href="/classifiers" class="tab {% if tab == 'classifiers' %}is-active{% endif %}">Классификаторы</a>
       <a href="/settings" class="tab {% if tab == 'settings' %}is-active{% endif %}">Настройки</a>
       {% if is_admin %}
       <a href="/" class="tab {% if tab == 'view' %}is-active{% endif %}">Данные</a>

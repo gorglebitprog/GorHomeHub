@@ -48,7 +48,7 @@
     <li>
       <div>
         <strong>{{ task.title }}</strong>
-        <span>задача{% if task.due_at %} · до {{ task.due_at.strftime("%d.%m") }}{% endif %}{% if task.assignee %} · {{ task.assignee.display_name }}{% endif %}{% if task.status == "review" %} · к проверке{% endif %}</span>
+        <span>задача{% if task.task_type %} · <span style="color: {{ task.task_type.color }}">{{ task.task_type.title }}</span>{% endif %}{% if task.due_at %} · до {{ task.due_at.strftime("%d.%m") }}{% endif %}{% if task.assignee %} · {{ task.assignee.display_name }}{% endif %}{% if task.status == "review" %} · к проверке{% endif %}</span>
       </div>
       <a href="/dela">К задаче</a>
     </li>

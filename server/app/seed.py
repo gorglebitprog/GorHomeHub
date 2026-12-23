@@ -1,6 +1,21 @@
 from sqlalchemy.orm import Session
 
-from app.models import Household, Role
+from app.models import Household, Role, TaskType
+
+DEFAULT_TASK_TYPES = (
+    ("семья", "#3F6B45", 1),
+    ("дом", "#9A3B12", 2),
+    ("машина", "#2F5D8C", 3),
+    ("гараж", "#8A6230", 4),
+)
+
+
+def seed_task_types(db: Session) -> None:
+    if db.query(TaskType).count():
+        return
+    for title, color, order in DEFAULT_TASK_TYPES:
+        db.add(TaskType(title=title, color=color, sort_order=order))
+    db.commit()
 
 
 def seed_roles(db: Session) -> None:
@@ -52,4 +67,5 @@ def seed_default_household(db: Session) -> Household:
 
 def seed_defaults(db: Session) -> Household:
     seed_roles(db)
+    seed_task_types(db)
     return seed_default_household(db)

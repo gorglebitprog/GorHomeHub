@@ -24,7 +24,7 @@
         <span>{{ person.login }} · {{ role_titles.get(person.role, person.role) }}{% if person.wifi_mac %} · {{ person.wifi_mac }}{% endif %}</span>
       </div>
       {% if is_admin %}
-      <a href="/edit/users/{{ person.id }}">Изменить</a>
+      <a href="/classifiers">Изменить</a>
       {% endif %}
     </li>
     {% endfor %}
@@ -64,53 +64,6 @@
 </section>
 {% endif %}
 
-<section class="card composer">
-  <details {% if error in ["Неизвестная роль", "Пароль — минимум 4 символа", "Такой login уже есть", "Добавлять людей может только администратор"] %}open{% endif %}>
-    <summary>Добавить человека</summary>
-  <form method="post" action="/web/users" class="stack">
-    <label>Имя
-      <input name="display_name" required maxlength="100" placeholder="Папа">
-    </label>
-    <label>Логин
-      <input name="login" required minlength="2" maxlength="50" placeholder="dad">
-    </label>
-    <label>Роль
-      <select name="role">
-        {% for role in roles %}
-        <option value="{{ role.code }}" {% if role.code == 'member' %}selected{% endif %}>
-          {{ role.title }}
-        </option>
-        {% endfor %}
-      </select>
-    </label>
-    <label>Пароль
-      <input name="password" type="password" required minlength="4" autocomplete="new-password">
-    </label>
-    <button type="submit">Добавить</button>
-  </form>
-  </details>
-</section>
-
-<section class="card">
-  <h2>Классификатор ролей</h2>
-  {% if roles %}
-  <ul class="events">
-    {% for role in roles %}
-    <li>
-      <div>
-        <strong>{{ role.title }}</strong>
-        <span>{{ role.code }}{% if role.admin %} · admin{% endif %}{% if role.see_family %} · видит семью{% endif %}</span>
-      </div>
-      {% if not role.system %}
-      <form method="post" action="/web/roles/{{ role.code }}/delete"
-            onsubmit="return confirm('Удалить роль {{ role.title }}?');">
-        <button type="submit" class="ghost">Удалить</button>
-      </form>
-      {% endif %}
-    </li>
-    {% endfor %}
-  </ul>
-  {% endif %}
-</section>
+<p class="empty"><a href="/classifiers">Членов семьи настраивают в классификаторах</a>.</p>
 {% endif %}
 {% endblock %}

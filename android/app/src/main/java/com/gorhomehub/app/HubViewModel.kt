@@ -19,6 +19,7 @@ import java.time.YearMonth
 private data class RefreshPack(
     val tasks: List<TaskDto>,
     val users: List<UserDto>,
+    val types: List<TaskTypeDto>,
     val events: List<EventDto>,
     val presence: PresenceDto?,
     val roles: List<RoleDto>,
@@ -42,19 +43,38 @@ data class HubUiState(
     val displayName: String = "",
     val tasks: List<TaskDto> = emptyList(),
     val users: List<UserDto> = emptyList(),
+    val taskTypes: List<TaskTypeDto> = emptyList(),
+    val newTypeTitle: String = "",
+    val newTypeColor: String = "#9A3B12",
+    val newRoleCode: String = "",
+    val newRoleTitle: String = "",
+    val newRoleAdmin: Boolean = false,
+    val newRoleSeeFamily: Boolean = false,
     val newTitle: String = "",
     val taskAssigneeId: Int? = null,
-    val taskDue: String = "",
+    val taskDue: String = LocalDate.now().toString(),
     val taskNote: String = "",
     val taskImportance: String = "normal",
+    val taskTypeId: Int? = null,
     val taskNeedsControl: Boolean = false,
     val taskRepeat: String = "",
     val taskRepeatDays: String = "",
     val taskComposerOpen: Boolean = false,
+    val editTaskId: Int? = null,
+    val editTitle: String = "",
+    val editAssigneeId: Int? = null,
+    val editDue: String = "",
+    val editNote: String = "",
+    val editImportance: String = "normal",
+    val editTypeId: Int? = null,
+    val editNeedsControl: Boolean = false,
+    val editRepeat: String = "",
+    val editRepeatDays: String = "",
     val personComposerOpen: Boolean = false,
     val taskScope: String = "active",
     val taskWho: String = "all",
     val taskHighOnly: Boolean = false,
+    val taskKindId: Int? = null,
     val userId: Int = 0,
     val calYear: Int = 0,
     val calMonth: Int = 0,
@@ -184,6 +204,22 @@ class HubViewModel(
         state = state.copy(taskImportance = value)
     }
 
+    fun onTaskType(id: Int?) {
+        state = state.copy(taskTypeId = id)
+    }
+
+    fun onTaskKind(id: Int?) {
+        state = state.copy(taskKindId = if (state.taskKindId == id) null else id)
+    }
+
+    fun onNewTypeTitle(value: String) {
+        state = state.copy(newTypeTitle = value)
+    }
+
+    fun onNewTypeColor(value: String) {
+        state = state.copy(newTypeColor = value)
+    }
+
     fun onTaskNeedsControl(value: Boolean) {
         state = state.copy(taskNeedsControl = value)
     }
@@ -193,7 +229,69 @@ class HubViewModel(
     }
 
     fun toggleTaskComposer() {
-        state = state.copy(taskComposerOpen = !state.taskComposerOpen)
+        state = state.copy(taskComposerOpen = !state.taskComposerOpen, editTaskId = null)
+    }
+
+    fun onEditTitle(value: String) {
+        state = state.copy(editTitle = value)
+    }
+
+    fun onEditAssignee(id: Int?) {
+        state = state.copy(editAssigneeId = id)
+    }
+
+    fun onEditDue(value: String) {
+        state = state.copy(editDue = value)
+    }
+
+    fun onEditNote(value: String) {
+        state = state.copy(editNote = value)
+    }
+
+    fun onEditImportance(value: String) {
+        state = state.copy(editImportance = value)
+    }
+
+    fun onEditType(id: Int?) {
+        state = state.copy(editTypeId = id)
+    }
+
+    fun onEditNeedsControl(value: Boolean) {
+        state = state.copy(editNeedsControl = value)
+    }
+
+    fun onEditRepeat(value: String) {
+        state = state.copy(editRepeat = value, editRepeatDays = if (value == "weekly") state.editRepeatDays else "")
+    }
+
+    fun toggleEditRepeatDay(day: Int) {
+        val current = state.editRepeatDays.split(",").filter { it.isNotBlank() }.toMutableSet()
+        val key = day.toString()
+        if (!current.add(key)) current.remove(key)
+        val days = current.mapNotNull { it.toIntOrNull() }.sorted().joinToString(",")
+        state = state.copy(editRepeat = "weekly", editRepeatDays = days)
+    }
+
+    fun beginEditTask(task: TaskDto) {
+        if (task.archived) return
+        state = state.copy(
+            editTaskId = task.id,
+            editTitle = task.title,
+            editAssigneeId = task.assignee_id,
+            editDue = task.due_at?.take(10).orEmpty(),
+            editNote = task.description.orEmpty(),
+            editImportance = task.importance,
+            editTypeId = task.type_id,
+            editNeedsControl = task.needs_control,
+            editRepeat = task.repeat_rule,
+            editRepeatDays = task.repeat_days,
+            taskComposerOpen = false,
+            error = null,
+        )
+    }
+
+    fun cancelEditTask() {
+        state = state.copy(editTaskId = null)
     }
 
     fun togglePersonComposer() {
@@ -423,6 +521,7 @@ class HubViewModel(
                 withContext(Dispatchers.IO) {
                     val tasks = api.tasks()
                     val users = api.users()
+                    val types = runCatching { api.taskTypes() }.getOrDefault(emptyList())
                     val events = runCatching { api.events() }.getOrDefault(emptyList())
                     val presence = runCatching { api.presence() }.getOrNull()
                     val roles = runCatching { api.roles() }.getOrDefault(emptyList())
@@ -436,6 +535,7 @@ class HubViewModel(
                     RefreshPack(
                         tasks,
                         users,
+                        types,
                         events,
                         presence,
                         roles,
@@ -451,6 +551,7 @@ class HubViewModel(
                 markHub(online = true)
                 taskCache.saveTasks(session.userId, pack.tasks)
                 taskCache.saveUsers(session.userId, pack.users)
+                taskCache.saveTypes(session.userId, pack.types)
                 TaskPoller.consider(app, pack.tasks)
                 HomeWidget.show(app, loggedIn = true, userId = session.userId, tasks = pack.tasks)
                 session.adminUser = pack.isAdmin
@@ -461,6 +562,7 @@ class HubViewModel(
                     hubSleeping = false,
                     tasks = mergeTasks(pack.tasks),
                     users = pack.users,
+                    taskTypes = pack.types,
                     events = mergeEvents(pack.events),
                     presence = pack.presence,
                     roles = pack.roles,
@@ -596,6 +698,99 @@ class HubViewModel(
         }
     }
 
+    fun saveEditedTask() {
+        val id = state.editTaskId ?: return
+        val task = state.tasks.find { it.id == id } ?: run {
+            state = state.copy(editTaskId = null, error = "Задача не найдена")
+            return
+        }
+        if (task.archived) {
+            state = state.copy(editTaskId = null, error = "Задачу из архива нельзя изменить")
+            return
+        }
+        val title = state.editTitle.trim()
+        if (title.isEmpty()) {
+            state = state.copy(error = "Нужно название")
+            return
+        }
+        val note = state.editNote.trim().ifBlank { null }
+        val assignee = state.editAssigneeId
+        val due = state.editDue.trim().ifBlank { null }?.let { "${it}T00:00:00" }
+        val importance = state.editImportance
+        val needsControl = state.editNeedsControl
+        val repeat = state.editRepeat
+        val repeatDays = state.editRepeatDays
+        val typeId = state.editTypeId
+        if (repeat == "weekly" && repeatDays.isBlank()) {
+            state = state.copy(error = "Выберите дни повтора")
+            return
+        }
+        if (task.id < 0) {
+            val localId = -task.id
+            if (!outbox.replaceCreate(localId, title, note, assignee, due, importance, needsControl, repeat, repeatDays, typeId)) {
+                outbox.upsertTaskUpdate(
+                    OutboxEntry(
+                        localId = outbox.nextId(),
+                        kind = Outbox.TASK_UPDATE,
+                        title = title,
+                        description = note,
+                        assigneeId = assignee,
+                        dueAt = due,
+                        importance = importance,
+                        needsControl = needsControl,
+                        repeatRule = repeat,
+                        repeatDays = repeatDays,
+                        typeId = typeId,
+                        taskLocalId = localId,
+                    ),
+                )
+            }
+            state = state.copy(editTaskId = null)
+            publishOutbox(sleeping = state.hubSleeping)
+            return
+        }
+        viewModelScope.launch {
+            state = state.copy(loading = true, error = null)
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    api.updateTask(task.id, title, note, assignee, due, importance, needsControl, repeat, repeatDays, typeId)
+                }
+            }.onSuccess { updated ->
+                state = state.copy(
+                    loading = false,
+                    editTaskId = null,
+                    tasks = mergeTasks(state.tasks.filter { it.id > 0 }.map { if (it.id == updated.id) updated else it }),
+                    routeLabel = session.routeLabel(),
+                    pendingCount = outbox.list().size,
+                )
+                saveVisibleTasks()
+            }.onFailure { err ->
+                if (isOffline(err)) {
+                    outbox.upsertTaskUpdate(
+                        OutboxEntry(
+                            localId = outbox.nextId(),
+                            kind = Outbox.TASK_UPDATE,
+                            title = title,
+                            description = note,
+                            assigneeId = assignee,
+                            dueAt = due,
+                            importance = importance,
+                            needsControl = needsControl,
+                            repeatRule = repeat,
+                            repeatDays = repeatDays,
+                            typeId = typeId,
+                            taskId = task.id,
+                        ),
+                    )
+                    state = state.copy(editTaskId = null)
+                    rememberOffline()
+                } else {
+                    state = state.copy(loading = false, error = human(err))
+                }
+            }
+        }
+    }
+
     fun addTask() {
         val title = state.newTitle.trim()
         if (title.isEmpty()) {
@@ -604,11 +799,13 @@ class HubViewModel(
         }
         val note = state.taskNote.trim().ifBlank { null }
         val assignee = state.taskAssigneeId
-        val due = state.taskDue.trim().ifBlank { null }?.let { "${it}T00:00:00" }
+        val dueDay = state.taskDue.trim().ifBlank { LocalDate.now().toString() }
+        val due = "${dueDay}T00:00:00"
         val importance = state.taskImportance
         val needsControl = state.taskNeedsControl
         val repeat = state.taskRepeat
         val repeatDays = state.taskRepeatDays
+        val typeId = state.taskTypeId
         if (repeat == "weekly" && repeatDays.isBlank()) {
             state = state.copy(error = "Выберите дни повтора")
             return
@@ -617,7 +814,7 @@ class HubViewModel(
             state = state.copy(loading = true, error = null)
             runCatching {
                 withContext(Dispatchers.IO) {
-                    api.createTask(title, note, assignee, due, importance, needsControl, repeat, repeatDays)
+                    api.createTask(title, note, assignee, due, importance, needsControl, repeat, repeatDays, typeId)
                 }
             }.onSuccess { created ->
                 session.rememberTasks(listOf(created.id))
@@ -625,9 +822,10 @@ class HubViewModel(
                     loading = false,
                     newTitle = "",
                     taskNote = "",
-                    taskDue = "",
+                    taskDue = LocalDate.now().toString(),
                     taskAssigneeId = null,
                     taskImportance = "normal",
+                    taskTypeId = null,
                     taskNeedsControl = false,
                     taskRepeat = "",
                     taskRepeatDays = "",
@@ -651,14 +849,16 @@ class HubViewModel(
                             needsControl = needsControl,
                             repeatRule = repeat,
                             repeatDays = repeatDays,
+                            typeId = typeId,
                         ),
                     )
                     state = state.copy(
                         newTitle = "",
                         taskNote = "",
-                        taskDue = "",
+                        taskDue = LocalDate.now().toString(),
                         taskAssigneeId = null,
                         taskImportance = "normal",
+                        taskTypeId = null,
                         taskNeedsControl = false,
                         taskRepeat = "",
                         taskRepeatDays = "",
@@ -767,11 +967,13 @@ class HubViewModel(
         if (!session.isLoggedIn) return
         val cached = taskCache.tasks(session.userId)
         val users = taskCache.users(session.userId)
-        if (cached.isEmpty() && users.isEmpty() && outbox.list().isEmpty()) return
+        val types = taskCache.types(session.userId)
+        if (cached.isEmpty() && users.isEmpty() && types.isEmpty() && outbox.list().isEmpty()) return
         val merged = mergeTasks(cached)
         state = state.copy(
             tasks = merged,
             users = users.ifEmpty { state.users },
+            taskTypes = types.ifEmpty { state.taskTypes },
             events = mergeEvents(state.events.filter { it.id > 0 }),
             pendingCount = outbox.list().size,
         )
@@ -802,11 +1004,28 @@ class HubViewModel(
         val dropped = outbox.pendingServerTaskDeletes()
         val done = outbox.pendingServerTaskDones()
         val review = outbox.pendingServerTaskReviews()
-        val adjusted = remote.filter { it.id !in dropped }.map {
+        val updates = outbox.pendingServerTaskUpdates()
+        val adjusted = remote.filter { it.id !in dropped }.map { task ->
+            val edited = updates[task.id]
+            val next = if (edited == null) {
+                task
+            } else {
+                task.copy(
+                    title = edited.title,
+                    description = edited.description,
+                    assignee_id = edited.assigneeId,
+                    due_at = edited.dueAt,
+                    importance = edited.importance,
+                    needs_control = edited.needsControl,
+                    repeat_rule = edited.repeatRule,
+                    repeat_days = edited.repeatDays,
+                    type_id = edited.typeId,
+                )
+            }
             when {
-                it.id in done -> it.copy(status = "done", archived = true)
-                it.id in review -> it.copy(status = "review", archived = false)
-                else -> it
+                next.id in done -> next.copy(status = "done", archived = true)
+                next.id in review -> next.copy(status = "review", archived = false)
+                else -> next
             }
         }
         return sortTasks(outbox.pendingTasks() + adjusted)
@@ -912,6 +1131,34 @@ class HubViewModel(
         }) { api.createUser(name, login, role, password) }
     }
 
+    fun onNewRoleCode(value: String) { state = state.copy(newRoleCode = value) }
+    fun onNewRoleTitle(value: String) { state = state.copy(newRoleTitle = value) }
+    fun onNewRoleAdmin(value: Boolean) { state = state.copy(newRoleAdmin = value) }
+    fun onNewRoleSeeFamily(value: Boolean) { state = state.copy(newRoleSeeFamily = value) }
+
+    fun addRole() {
+        val code = state.newRoleCode.trim()
+        val title = state.newRoleTitle.trim()
+        if (code.length < 2 || title.isEmpty()) {
+            state = state.copy(error = "Нужны код и название роли")
+            return
+        }
+        val admin = state.newRoleAdmin
+        val seeFamily = state.newRoleSeeFamily
+        launchAdmin(after = {
+            state = state.copy(newRoleCode = "", newRoleTitle = "", newRoleAdmin = false, newRoleSeeFamily = false)
+        }) { api.createRole(code, title, admin, seeFamily) }
+    }
+
+    fun saveRole(code: String, title: String, admin: Boolean, seeFamily: Boolean) {
+        val name = title.trim()
+        if (name.isEmpty()) {
+            state = state.copy(error = "Нужно название роли")
+            return
+        }
+        launchAdmin { api.updateRole(code, name, admin, seeFamily) }
+    }
+
     fun deleteRole(code: String) {
         launchAdmin { api.deleteRole(code) }
     }
@@ -928,11 +1175,88 @@ class HubViewModel(
         }) { api.updateUser(id, name, login, role, password, mac) }
     }
 
+    fun saveMember(id: Int, name: String, login: String, role: String, password: String) {
+        val person = state.users.find { it.id == id } ?: return
+        val display = name.trim()
+        val account = login.trim()
+        if (display.isEmpty() || account.length < 2) {
+            state = state.copy(error = "Нужны имя и логин")
+            return
+        }
+        if (password.isNotEmpty() && password.length < 4) {
+            state = state.copy(error = "Пароль — минимум 4 символа или пусто")
+            return
+        }
+        launchAdmin { api.updateUser(id, display, account, role, password, person.wifi_mac.orEmpty()) }
+    }
+
+    fun deleteMember(id: Int) {
+        launchAdmin { api.deleteUser(id) }
+    }
+
     fun deleteEditedUser() {
         val id = state.editUserId ?: return
         launchAdmin(after = {
             state = state.copy(editUserId = null)
         }) { api.deleteUser(id) }
+    }
+
+    fun addTaskType() {
+        val title = state.newTypeTitle.trim()
+        val color = state.newTypeColor.trim()
+        if (title.isEmpty()) {
+            state = state.copy(error = "Нужно название типа")
+            return
+        }
+        viewModelScope.launch {
+            state = state.copy(loading = true, error = null, settingsSaved = false)
+            runCatching {
+                withContext(Dispatchers.IO) { api.createTaskType(title, color) }
+            }.onSuccess {
+                state = state.copy(newTypeTitle = "", newTypeColor = "#9A3B12", settingsSaved = true)
+                refresh()
+            }.onFailure { err ->
+                state = state.copy(loading = false, error = human(err))
+            }
+        }
+    }
+
+    fun saveTaskType(id: Int, title: String, color: String) {
+        val name = title.trim()
+        if (name.isEmpty()) {
+            state = state.copy(error = "Нужно название типа")
+            return
+        }
+        viewModelScope.launch {
+            state = state.copy(loading = true, error = null, settingsSaved = false)
+            runCatching {
+                withContext(Dispatchers.IO) { api.updateTaskType(id, name, color) }
+            }.onSuccess {
+                state = state.copy(settingsSaved = true)
+                refresh()
+            }.onFailure { err ->
+                state = state.copy(loading = false, error = human(err))
+            }
+        }
+    }
+
+    fun deleteTaskType(id: Int) {
+        viewModelScope.launch {
+            state = state.copy(loading = true, error = null, settingsSaved = false)
+            runCatching {
+                withContext(Dispatchers.IO) { api.deleteTaskType(id) }
+            }.onSuccess {
+                state = state.copy(
+                    settingsSaved = true,
+                    taskKindId = if (state.taskKindId == id) null else state.taskKindId,
+                    taskTypeId = if (state.taskTypeId == id) null else state.taskTypeId,
+                    editTypeId = if (state.editTypeId == id) null else state.editTypeId,
+                )
+                refresh()
+            }.onFailure { err ->
+                state = state.copy(loading = false, error = human(err))
+            }
+        }
     }
 
     fun saveAccount() {

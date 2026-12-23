@@ -3,6 +3,9 @@ package com.gorhomehub.app
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -19,6 +22,28 @@ data class RoleDto(
     val admin: Boolean = false,
     val see_family: Boolean = false,
     val system: Boolean = false,
+)
+
+@Serializable
+data class RoleWrite(
+    val code: String? = null,
+    val title: String,
+    val admin: Boolean = false,
+    val see_family: Boolean = false,
+)
+
+@Serializable
+data class TaskTypeDto(
+    val id: Int,
+    val title: String,
+    val color: String,
+    val sort_order: Int = 0,
+)
+
+@Serializable
+data class TaskTypeWrite(
+    val title: String,
+    val color: String,
 )
 
 @Serializable
@@ -110,6 +135,7 @@ data class TaskDto(
     val repeat_rule: String = "",
     val repeat_days: String = "",
     val archived: Boolean = false,
+    val type_id: Int? = null,
     val due_at: String? = null,
     val created_at: String = "",
     val updated_at: String = "",
@@ -125,6 +151,7 @@ data class TaskCreateBody(
     val needs_control: Boolean = false,
     val repeat_rule: String = "",
     val repeat_days: String = "",
+    val type_id: Int? = null,
 )
 
 @Serializable
@@ -278,6 +305,30 @@ class HubApi(private val session: SessionStore) {
         return parse { authGet(it, "/roles") }
     }
 
+    fun taskTypes(): List<TaskTypeDto> {
+        return parse { authGet(it, "/task-types") }
+    }
+
+    fun createTaskType(title: String, color: String): TaskTypeDto {
+        val body = json.encodeToString(TaskTypeWrite(title, color))
+        return parse { base -> request(base, "/task-types", body.toRequestBody(media), "POST") }
+    }
+
+    fun updateTaskType(id: Int, title: String, color: String): TaskTypeDto {
+        val body = json.encodeToString(TaskTypeWrite(title, color))
+        return parse { base -> request(base, "/task-types/$id", body.toRequestBody(media), "PATCH") }
+    }
+
+    fun deleteTaskType(id: Int) {
+        parse<StatusDto> { base ->
+            Request.Builder()
+                .url("$base/task-types/$id")
+                .delete()
+                .header("Authorization", "Bearer ${session.token}")
+                .build()
+        }
+    }
+
     fun households(): List<HouseholdDto> {
         return parse { authGet(it, "/households") }
     }
@@ -324,6 +375,16 @@ class HubApi(private val session: SessionStore) {
     fun updateAccount(displayName: String, login: String, password: String): UserDto {
         val body = json.encodeToString(AccountWrite(displayName, login, password))
         return parse { base -> request(base, "/auth/me", body.toRequestBody(media), "PATCH") }
+    }
+
+    fun createRole(code: String, title: String, admin: Boolean, seeFamily: Boolean): RoleDto {
+        val body = json.encodeToString(RoleWrite(code, title, admin, seeFamily))
+        return parse { base -> request(base, "/roles", body.toRequestBody(media), "POST") }
+    }
+
+    fun updateRole(code: String, title: String, admin: Boolean, seeFamily: Boolean): RoleDto {
+        val body = json.encodeToString(RoleWrite(title = title, admin = admin, see_family = seeFamily))
+        return parse { base -> request(base, "/roles/$code", body.toRequestBody(media), "PATCH") }
     }
 
     fun deleteRole(code: String) {
@@ -403,12 +464,41 @@ class HubApi(private val session: SessionStore) {
         needsControl: Boolean = false,
         repeatRule: String = "",
         repeatDays: String = "",
+        typeId: Int? = null,
     ): TaskDto {
         val body = json.encodeToString(
-            TaskCreateBody(title, description, assigneeId, dueAt, importance, needsControl, repeatRule, repeatDays),
+            TaskCreateBody(title, description, assigneeId, dueAt, importance, needsControl, repeatRule, repeatDays, typeId),
         )
         return parse { base ->
             request(base, "/tasks", body.toRequestBody(media), "POST")
+        }
+    }
+
+    fun updateTask(
+        taskId: Int,
+        title: String,
+        description: String?,
+        assigneeId: Int?,
+        dueAt: String?,
+        importance: String,
+        needsControl: Boolean,
+        repeatRule: String,
+        repeatDays: String,
+        typeId: Int? = null,
+    ): TaskDto {
+        val body = buildJsonObject {
+            put("title", title)
+            if (description == null) put("description", JsonNull) else put("description", description)
+            if (assigneeId == null) put("assignee_id", JsonNull) else put("assignee_id", assigneeId)
+            if (dueAt == null) put("due_at", JsonNull) else put("due_at", dueAt)
+            put("importance", importance)
+            put("needs_control", needsControl)
+            put("repeat_rule", repeatRule)
+            put("repeat_days", repeatDays)
+            if (typeId == null) put("type_id", JsonNull) else put("type_id", typeId)
+        }.toString()
+        return parse { base ->
+            request(base, "/tasks/$taskId", body.toRequestBody(media), "PATCH")
         }
     }
 

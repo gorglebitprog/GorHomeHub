@@ -124,7 +124,8 @@ h2 {
 .tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 0;
+  border-bottom: 1px solid var(--line);
 }
 
 .login {
@@ -137,17 +138,25 @@ h2 {
 
 .tab {
   text-decoration: none;
+  color: var(--muted);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  border-radius: 0;
+  padding: 10px 14px 12px;
+  margin-bottom: -1px;
+  font-weight: 550;
+}
+
+.tab:hover {
   color: var(--ink);
-  border: 1px solid var(--line);
-  background: var(--card);
-  border-radius: 999px;
-  padding: 8px 14px;
 }
 
 .tab.is-active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
+  background: transparent;
+  border-bottom-color: var(--accent);
+  color: var(--ink);
+  font-weight: 700;
 }
 
 .banner {
@@ -179,6 +188,35 @@ h2 {
   font-size: 13px;
 }
 
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  color: var(--accent);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  text-decoration: none;
+}
+
+.icon-btn:hover { background: var(--paper); }
+
+button.icon-btn {
+  padding: 0;
+  background: transparent;
+  color: var(--accent);
+}
+
+button.icon-btn:hover { background: var(--paper); }
+
+.icon-btn svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
 .danger {
   margin-top: 20px;
 }
@@ -205,6 +243,7 @@ h2 {
   border-radius: 999px;
 }
 
+.pill.type { background: transparent; font-weight: 650; }
 .pill.home { background: var(--ok-bg); color: var(--ok-ink); }
 .pill.away { color: var(--muted); }
 .pill.high { background: var(--pill-high-bg); color: var(--accent); border-color: var(--pill-high-border); }
@@ -228,18 +267,24 @@ h2 {
 
 .chip {
   text-decoration: none;
-  color: var(--ink);
+  color: var(--muted);
   border: 1px solid var(--line);
+  background: transparent;
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 13px;
+}
+
+.chip:hover {
+  color: var(--ink);
   background: var(--card);
-  border-radius: 999px;
-  padding: 6px 12px;
-  font-size: 14px;
 }
 
 .chip.is-on {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
+  background: var(--banner-bg);
+  border-color: var(--pill-high-border);
+  color: var(--accent);
+  font-weight: 650;
 }
 
 main {
@@ -257,6 +302,122 @@ main {
 
 .settings-grid {
   grid-template-columns: 1fr 1fr;
+}
+
+.type-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0 4px;
+}
+
+.type-row input[type="color"] {
+  width: 42px;
+  height: 36px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--field);
+}
+
+.type-row input[name="title"] { flex: 1; }
+
+.type-delete { margin: 0 0 10px; }
+
+.classifiers .card h2 { margin-bottom: 8px; }
+
+.dict-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.dict-main, .dict-add-role {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.dict-main input[type="color"],
+.dict-add input[type="color"] {
+  width: 32px;
+  height: 28px;
+  padding: 1px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--field);
+  flex: 0 0 auto;
+}
+
+.dict-main input[name="title"],
+.dict-add input[name="title"],
+.dict-add-role input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+}
+
+.dict-main .icon-btn,
+.dict-row > form .icon-btn {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+}
+
+.dict-code {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.dict-flag {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.dict-flag input { width: auto; margin: 0; }
+
+.dict-add { margin-top: 8px; }
+
+.dict-add summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.dict-add .dict-main,
+.dict-add-role {
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.member-dict .dict-main input[name="display_name"],
+.member-dict .dict-main input[name="login"],
+.dict-add-role input[name="display_name"],
+.dict-add-role input[name="login"] {
+  flex: 1 1 90px;
+}
+
+.member-dict .dict-main input[name="password"],
+.dict-add-role input[name="password"] {
+  flex: 0 1 88px;
+  min-width: 72px;
+}
+
+.member-dict .dict-main select,
+.dict-add-role select {
+  flex: 0 1 120px;
+  min-width: 96px;
+  padding: 5px 8px;
 }
 
 .path {
@@ -744,6 +905,8 @@ html[data-theme="dark"] .cal-day.is-event .cal-more {
 }
 
 @media (max-width: 720px) {
+  .role-dict .dict-main,
+  .member-dict .dict-main { flex-wrap: wrap; }
   .board { padding: 20px 16px 28px; }
   .board-head { flex-direction: column; align-items: flex-start; }
   .board-clock { text-align: left; }

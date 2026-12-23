@@ -20,7 +20,80 @@
   {% else %}
   <a class="chip" href="{{ filter_href(high=true) }}">Высокие</a>
   {% endif %}
+  {% for item in task_types %}
+  {% if kind == item.id %}
+  <a class="chip is-on" href="{{ filter_href(kind=none) }}" style="border-color: {{ item.color }}; color: {{ item.color }}">{{ item.title }}</a>
+  {% else %}
+  <a class="chip" href="{{ filter_href(kind=item.id) }}">{{ item.title }}</a>
+  {% endif %}
+  {% endfor %}
 </nav>
+
+{% if edit_task %}
+<section class="card composer">
+  <h2>Изменить задачу</h2>
+  <form method="post" action="/web/tasks/{{ edit_task.id }}/edit{% if filter_qs %}?{{ filter_qs }}{% endif %}" class="stack">
+    <label>Название
+      <input name="title" required maxlength="200" value="{{ edit_task.title }}">
+    </label>
+    <label>Важность
+      <select name="importance">
+        {% for item in importances %}
+        <option value="{{ item.value }}" {% if item.value == edit_task.importance %}selected{% endif %}>
+          {{ importance_labels[item.value] }}
+        </option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Тип
+      <select name="type_id">
+        <option value="" {% if edit_task.type_id is none %}selected{% endif %}>без типа</option>
+        {% for item in task_types %}
+        <option value="{{ item.id }}" {% if item.id == edit_task.type_id %}selected{% endif %}>{{ item.title }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Кто
+      <select name="assignee_id">
+        <option value="" {% if edit_task.assignee_id is none %}selected{% endif %}>не важно</option>
+        {% for person in people %}
+        <option value="{{ person.id }}" {% if person.id == edit_task.assignee_id %}selected{% endif %}>{{ person.display_name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>До какой даты
+      <input name="due_at" type="date" value="{% if edit_task.due_at %}{{ edit_task.due_at.strftime('%Y-%m-%d') }}{% endif %}">
+    </label>
+    <label class="check">
+      <input type="checkbox" name="needs_control" value="1" {% if edit_task.needs_control %}checked{% endif %}>
+      Контролировать
+    </label>
+    <label>Повтор
+      <select name="repeat_rule">
+        <option value="" {% if not edit_task.repeat_rule %}selected{% endif %}>не повторять</option>
+        <option value="daily" {% if edit_task.repeat_rule == 'daily' %}selected{% endif %}>каждый день</option>
+        <option value="weekly" {% if edit_task.repeat_rule == 'weekly' %}selected{% endif %}>по дням</option>
+      </select>
+    </label>
+    <div class="actions">
+      <label class="check"><input type="checkbox" name="mon" value="1" {% if '1' in edit_days %}checked{% endif %}> Пн</label>
+      <label class="check"><input type="checkbox" name="tue" value="1" {% if '2' in edit_days %}checked{% endif %}> Вт</label>
+      <label class="check"><input type="checkbox" name="wed" value="1" {% if '3' in edit_days %}checked{% endif %}> Ср</label>
+      <label class="check"><input type="checkbox" name="thu" value="1" {% if '4' in edit_days %}checked{% endif %}> Чт</label>
+      <label class="check"><input type="checkbox" name="fri" value="1" {% if '5' in edit_days %}checked{% endif %}> Пт</label>
+      <label class="check"><input type="checkbox" name="sat" value="1" {% if '6' in edit_days %}checked{% endif %}> Сб</label>
+      <label class="check"><input type="checkbox" name="sun" value="1" {% if '7' in edit_days %}checked{% endif %}> Вс</label>
+    </div>
+    <label>Заметка
+      <input name="description" maxlength="500" value="{{ edit_task.description or '' }}" placeholder="необязательно">
+    </label>
+    <div class="actions">
+      <button type="submit">Сохранить</button>
+      <a href="{{ filter_href() }}">Отмена</a>
+    </div>
+  </form>
+</section>
+{% endif %}
 
 {% if scope != 'archive' %}
 <section class="card">
@@ -34,6 +107,9 @@
         <strong>{{ task.title }}</strong>
         <span>
           <span class="pill {{ task.importance }}">{{ importance_labels.get(task.importance, "обычная") }}</span>
+          {% if task.task_type %}
+          <span class="pill type" style="color: {{ task.task_type.color }}; border-color: {{ task.task_type.color }}">{{ task.task_type.title }}</span>
+          {% endif %}
           {% if task.needs_control %}<span class="pill">контроль</span>{% endif %}
           {% if task.status == "review" %}к проверке · {% endif %}
           {% if task.assignee %}{{ task.assignee.display_name }}{% else %}без исполнителя{% endif %}
@@ -69,12 +145,17 @@
           <button type="submit" class="ghost">Напомнить</button>
         </form>
         {% endif %}
+        <a class="icon-btn" href="/dela?edit={{ task.id }}{% if filter_qs %}&{{ filter_qs }}{% endif %}" aria-label="Изменить" title="Изменить">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+          </svg>
+        </a>
       </div>
     </li>
     {% endfor %}
   </ul>
   {% else %}
-  <p class="empty">{% if scope == 'active' and who == 'all' and not high %}Нет активных задач.{% else %}Нет таких активных задач.{% endif %}</p>
+  <p class="empty">{% if scope == 'active' and who == 'all' and not high and not kind %}Нет активных задач.{% else %}Нет таких активных задач.{% endif %}</p>
   {% endif %}
 </section>
 {% endif %}
@@ -91,6 +172,9 @@
         <strong>{{ task.title }}</strong>
         <span>
           <span class="pill {{ task.importance }}">{{ importance_labels.get(task.importance, "обычная") }}</span>
+          {% if task.task_type %}
+          <span class="pill type" style="color: {{ task.task_type.color }}; border-color: {{ task.task_type.color }}">{{ task.task_type.title }}</span>
+          {% endif %}
           архив
           {% if task.assignee %} · {{ task.assignee.display_name }}{% endif %}
           {% if task.due_at %} · до {{ task.due_at.strftime("%Y-%m-%d") }}{% endif %}
@@ -109,13 +193,13 @@
     {% endfor %}
   </ul>
   {% else %}
-  <p class="empty">{% if scope == 'archive' and who == 'all' and not high %}Архив пуст.{% else %}В архиве ничего не нашлось.{% endif %}</p>
+  <p class="empty">{% if scope == 'archive' and who == 'all' and not high and not kind %}Архив пуст.{% else %}В архиве ничего не нашлось.{% endif %}</p>
   {% endif %}
 </section>
 {% endif %}
 
 <section class="card composer">
-  <details {% if error in ["Нужно название задачи", "Неизвестная важность", "Такого человека нет", "Неправильная дата", "Выберите дни повтора"] %}open{% endif %}>
+  <details {% if error in ["Нужно название задачи", "Неизвестная важность", "Такого человека нет", "Неправильная дата", "Выберите дни повтора", "Такого типа нет"] %}open{% endif %}>
     <summary>Новая задача</summary>
   <form method="post" action="/web/tasks{% if filter_qs %}?{{ filter_qs }}{% endif %}" class="stack">
     <label>Название
@@ -130,6 +214,14 @@
         {% endfor %}
       </select>
     </label>
+    <label>Тип
+      <select name="type_id">
+        <option value="">без типа</option>
+        {% for item in task_types %}
+        <option value="{{ item.id }}">{{ item.title }}</option>
+        {% endfor %}
+      </select>
+    </label>
     <label>Кто
       <select name="assignee_id">
         <option value="">не важно</option>
@@ -139,7 +231,7 @@
       </select>
     </label>
     <label>До какой даты
-      <input name="due_at" type="date">
+      <input name="due_at" type="date" value="{{ today.strftime('%Y-%m-%d') }}">
     </label>
     <label class="check">
       <input type="checkbox" name="needs_control" value="1">

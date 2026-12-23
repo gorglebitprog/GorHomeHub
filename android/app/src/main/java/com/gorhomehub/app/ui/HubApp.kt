@@ -25,8 +25,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Circle
+import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LightMode
@@ -85,7 +89,9 @@ import com.gorhomehub.app.EventDto
 import com.gorhomehub.app.HubUiState
 import com.gorhomehub.app.HubViewModel
 import com.gorhomehub.app.MemberPresenceDto
+import com.gorhomehub.app.RoleDto
 import com.gorhomehub.app.TaskDto
+import com.gorhomehub.app.TaskTypeDto
 import com.gorhomehub.app.UserDto
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -124,6 +130,7 @@ fun HubApp(vm: HubViewModel) {
         "home" -> "Кто дома"
         "calendar" -> "Календарь"
         "family" -> "Семья"
+        "classifiers" -> "Классификаторы"
         "settings" -> "Настройки"
         else -> "Задачи"
     }
@@ -201,6 +208,12 @@ fun HubApp(vm: HubViewModel) {
                     )
                 }
                 NavigationBarItem(
+                    selected = tab == "classifiers",
+                    onClick = { vm.openTab("classifiers") },
+                    icon = { Icon(Icons.Outlined.Category, contentDescription = null) },
+                    label = { Text("Классы") },
+                )
+                NavigationBarItem(
                     selected = tab == "settings",
                     onClick = { vm.openTab("settings") },
                     icon = { Icon(Icons.Outlined.Settings, contentDescription = null) },
@@ -218,6 +231,7 @@ fun HubApp(vm: HubViewModel) {
                 "home" -> HomeScreen(vm, inner)
                 "calendar" -> CalendarScreen(vm, inner)
                 "family" -> if (vm.state.canSeeFamily) FamilyScreen(vm, inner) else TasksScreen(vm, inner)
+                "classifiers" -> ClassifiersScreen(vm, inner)
                 "settings" -> SettingsScreen(vm, inner)
                 else -> TasksScreen(vm, inner)
             }
@@ -468,6 +482,43 @@ private fun TasksScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
             item { Text(state.error ?: "", color = MaterialTheme.colorScheme.error) }
         }
         item { TaskFilters(state, vm) }
+        if (state.editTaskId != null) {
+            item {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Изменить задачу", style = MaterialTheme.typography.titleMedium)
+                        TaskFormFields(
+                            title = state.editTitle,
+                            onTitle = vm::onEditTitle,
+                            people = state.users,
+                            assigneeId = state.editAssigneeId,
+                            onAssignee = vm::onEditAssignee,
+                            importance = state.editImportance,
+                            onImportance = vm::onEditImportance,
+                            types = state.taskTypes,
+                            typeId = state.editTypeId,
+                            onType = vm::onEditType,
+                            due = state.editDue,
+                            onDue = vm::onEditDue,
+                            needsControl = state.editNeedsControl,
+                            onNeedsControl = vm::onEditNeedsControl,
+                            repeat = state.editRepeat,
+                            onRepeat = vm::onEditRepeat,
+                            repeatDays = state.editRepeatDays,
+                            onToggleDay = vm::toggleEditRepeatDay,
+                            note = state.editNote,
+                            onNote = vm::onEditNote,
+                        )
+                        Button(
+                            onClick = vm::saveEditedTask,
+                            enabled = !state.loading,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("Сохранить") }
+                        TextButton(onClick = vm::cancelEditTask) { Text("Отмена") }
+                    }
+                }
+            }
+        }
         if (showActive) {
             item { Text("Активные", style = MaterialTheme.typography.titleMedium) }
         }
@@ -482,7 +533,7 @@ private fun TasksScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
                 Text(
                     when {
                         state.hubSleeping && state.tasks.isEmpty() -> "Сохранённых задач пока нет. Список появится, когда хаб будет включён."
-                        state.taskScope == "active" -> "Нет активных задач."
+                        state.taskScope == "active" && state.taskWho == "all" && !state.taskHighOnly && state.taskKindId == null -> "Нет активных задач."
                         else -> "Нет таких активных задач."
                     },
                 )
@@ -493,23 +544,26 @@ private fun TasksScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
                 TaskCard(
                     task,
                     names[task.assignee_id],
+                    type = state.taskTypes.find { it.id == task.type_id },
                     me = state.userId,
                     onDone = { vm.markDone(task) },
                     onReview = { vm.markReview(task) },
                     onArchive = { vm.archiveTask(task) },
                     onRemind = { vm.remind(task) },
+                    onEdit = { vm.beginEditTask(task) },
                 )
             }
         }
         if (showArchive) {
             item { Text("Архив", style = MaterialTheme.typography.titleMedium) }
             if (archive.isEmpty() && !state.loading) {
-                item { Text(if (state.taskScope == "archive") "Архив пуст." else "В архиве ничего не нашлось.") }
+                item { Text(if (state.taskScope == "archive" && state.taskWho == "all" && !state.taskHighOnly && state.taskKindId == null) "Архив пуст." else "В архиве ничего не нашлось.") }
             }
             items(archive, key = { "arch-${it.id}" }) { task ->
                 ArchiveTaskCard(
                     task,
                     names[task.assignee_id],
+                    type = state.taskTypes.find { it.id == task.type_id },
                     canDelete = state.isAdmin || task.id < 0,
                     onDelete = { vm.deleteTask(task) },
                 )
@@ -532,82 +586,28 @@ private fun TasksScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
                         Text(if (state.taskComposerOpen) "Свернуть" else "Открыть")
                     }
                     if (!state.taskComposerOpen) return@Column
-                    OutlinedTextField(
-                        value = state.newTitle,
-                        onValueChange = vm::onNewTitle,
-                        label = { Text("Название") },
-                        placeholder = { Text("Вынести мусор") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    AssigneeField(
+                    TaskFormFields(
+                        title = state.newTitle,
+                        onTitle = vm::onNewTitle,
                         people = state.users,
-                        selectedId = state.taskAssigneeId,
-                        onSelect = vm::onTaskAssignee,
-                    )
-                    Text("Важность", style = MaterialTheme.typography.labelLarge)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        listOf(
-                            "low" to "Низкая",
-                            "normal" to "Обычная",
-                            "high" to "Высокая",
-                        ).forEach { (code, label) ->
-                            val selected = state.taskImportance == code
-                            if (selected) {
-                                Button(
-                                    onClick = { vm.onTaskImportance(code) },
-                                    modifier = Modifier.weight(1f),
-                                ) { Text(label, maxLines = 1) }
-                            } else {
-                                OutlinedButton(
-                                    onClick = { vm.onTaskImportance(code) },
-                                    modifier = Modifier.weight(1f),
-                                ) { Text(label, maxLines = 1) }
-                            }
-                        }
-                    }
-                    DateField(
-                        label = "До какой даты",
-                        value = state.taskDue,
-                        onPick = vm::onTaskDue,
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(
-                            checked = state.taskNeedsControl,
-                            onCheckedChange = vm::onTaskNeedsControl,
-                        )
-                        Text("Контролировать")
-                    }
-                    Text("Повтор", style = MaterialTheme.typography.labelLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TaskFilterChip("Нет", state.taskRepeat.isEmpty()) { vm.onTaskRepeat("") }
-                        TaskFilterChip("Каждый день", state.taskRepeat == "daily") { vm.onTaskRepeat("daily") }
-                        TaskFilterChip("По дням", state.taskRepeat == "weekly") { vm.onTaskRepeat("weekly") }
-                    }
-                    if (state.taskRepeat == "weekly") {
-                        val pickedDays = state.taskRepeatDays.split(",").toSet()
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            listOf(1 to "Пн", 2 to "Вт", 3 to "Ср", 4 to "Чт", 5 to "Пт", 6 to "Сб", 7 to "Вс")
-                                .forEach { (day, name) ->
-                                    TaskFilterChip(name, pickedDays.contains(day.toString())) {
-                                        vm.toggleRepeatDay(day)
-                                    }
-                                }
-                        }
-                    }
-                    OutlinedTextField(
-                        value = state.taskNote,
-                        onValueChange = vm::onTaskNote,
-                        label = { Text("Заметка") },
-                        placeholder = { Text("необязательно") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
+                        assigneeId = state.taskAssigneeId,
+                        onAssignee = vm::onTaskAssignee,
+                        importance = state.taskImportance,
+                        onImportance = vm::onTaskImportance,
+                        types = state.taskTypes,
+                        typeId = state.taskTypeId,
+                        onType = vm::onTaskType,
+                        due = state.taskDue,
+                        onDue = vm::onTaskDue,
+                        allowClearDue = false,
+                        needsControl = state.taskNeedsControl,
+                        onNeedsControl = vm::onTaskNeedsControl,
+                        repeat = state.taskRepeat,
+                        onRepeat = vm::onTaskRepeat,
+                        repeatDays = state.taskRepeatDays,
+                        onToggleDay = vm::toggleRepeatDay,
+                        note = state.taskNote,
+                        onNote = vm::onTaskNote,
                     )
                     Button(
                         onClick = vm::addTask,
@@ -710,54 +710,8 @@ private fun FamilyScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
                                 Text("${person.login} · $role$mac", style = MaterialTheme.typography.bodySmall)
                             }
                             if (state.isAdmin) {
-                                TextButton(onClick = { vm.beginEdit(person) }) { Text("Изменить") }
+                                TextButton(onClick = { vm.openTab("classifiers") }) { Text("Изменить") }
                             }
-                        }
-                    }
-                }
-            }
-        }
-        if (state.isAdmin && state.editUserId != null) {
-            item {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Человек", style = MaterialTheme.typography.titleMedium)
-                        OutlinedTextField(state.editName, vm::onEditName, label = { Text("Имя") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(state.editLogin, vm::onEditLogin, label = { Text("Логин") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        ChoiceField(
-                            label = "Роль",
-                            value = titles[state.editRole] ?: state.editRole,
-                            options = state.roles.map { it.code to it.title },
-                            onPick = vm::onEditRole,
-                        )
-                        OutlinedTextField(state.editMac, vm::onEditMac, label = { Text("MAC Wi‑Fi") }, placeholder = { Text("aa:bb:cc:dd:ee:ff") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(
-                            state.editPassword,
-                            vm::onEditPassword,
-                            label = { Text("Пароль (пусто — не менять)") },
-                            singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Button(onClick = vm::saveEditedUser, enabled = !state.loading, modifier = Modifier.fillMaxWidth()) { Text("Сохранить") }
-                        TextButton(onClick = vm::cancelEdit) { Text("К семье") }
-                        var confirmDelete by remember { mutableStateOf(false) }
-                        TextButton(onClick = { confirmDelete = true }) { Text("Удалить") }
-                        if (confirmDelete) {
-                            AlertDialog(
-                                onDismissRequest = { confirmDelete = false },
-                                title = { Text("Удалить человека?") },
-                                text = { Text("Сессия этого человека закроется, задачи останутся без исполнителя.") },
-                                confirmButton = {
-                                    TextButton(onClick = {
-                                        confirmDelete = false
-                                        vm.deleteEditedUser()
-                                    }) { Text("Удалить") }
-                                },
-                                dismissButton = {
-                                    TextButton(onClick = { confirmDelete = false }) { Text("Отмена") }
-                                },
-                            )
                         }
                     }
                 }
@@ -797,24 +751,54 @@ private fun FamilyScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
                 }
             }
             item {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(onClick = vm::togglePersonComposer),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                "Добавить человека",
-                                style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.weight(1f),
+                TextButton(onClick = { vm.openTab("classifiers") }) {
+                    Text("Членов семьи настраивают в классификаторах")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ClassifiersScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
+    val state = vm.state
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (state.hubSleeping) item { SleepingBanner() }
+        if (state.error != null) {
+            item { Text(state.error ?: "", color = MaterialTheme.colorScheme.error) }
+        }
+        if (state.settingsSaved) {
+            item { Text("Сохранено", color = MaterialTheme.colorScheme.primary) }
+        }
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Члены семьи", style = MaterialTheme.typography.titleMedium)
+                    val titles = state.roles.associate { it.code to it.title }
+                    if (state.users.isEmpty()) Text("Пока никого нет.")
+                    state.users.forEach { person ->
+                        if (state.isAdmin) {
+                            MemberEditor(
+                                person = person,
+                                roles = state.roles,
+                                enabled = !state.loading,
+                                onSave = { name, login, role, password -> vm.saveMember(person.id, name, login, role, password) },
+                                onDelete = { vm.deleteMember(person.id) },
                             )
-                            Text(if (state.personComposerOpen) "Свернуть" else "Открыть")
+                        } else {
+                            Text("${person.display_name} · ${titles[person.role] ?: person.role}", style = MaterialTheme.typography.bodyMedium)
                         }
-                        if (state.personComposerOpen) {
-                            OutlinedTextField(state.personName, vm::onPersonName, label = { Text("Имя") }, placeholder = { Text("Папа") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                            OutlinedTextField(state.personLogin, vm::onPersonLogin, label = { Text("Логин") }, placeholder = { Text("dad") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    }
+                    if (state.isAdmin) {
+                        var addMember by remember { mutableStateOf(false) }
+                        TextButton(onClick = { addMember = !addMember }) { Text(if (addMember) "Свернуть" else "Новый член семьи") }
+                        if (addMember) {
+                            OutlinedTextField(state.personName, vm::onPersonName, placeholder = { Text("Папа") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(state.personLogin, vm::onPersonLogin, placeholder = { Text("dad") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                             ChoiceField(
                                 label = "Роль",
                                 value = titles[state.personRole] ?: state.personRole,
@@ -824,7 +808,7 @@ private fun FamilyScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
                             OutlinedTextField(
                                 state.personPassword,
                                 vm::onPersonPassword,
-                                label = { Text("Пароль") },
+                                placeholder = { Text("пароль") },
                                 singleLine = true,
                                 visualTransformation = PasswordVisualTransformation(),
                                 modifier = Modifier.fillMaxWidth(),
@@ -834,42 +818,67 @@ private fun FamilyScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
                     }
                 }
             }
-            item {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Классификатор ролей", style = MaterialTheme.typography.titleMedium)
-                        var dropRole by remember { mutableStateOf<String?>(null) }
-                        state.roles.forEach { role ->
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(role.title, style = MaterialTheme.typography.titleSmall)
-                                    val flags = buildString {
-                                        append(role.code)
-                                        if (role.admin) append(" · admin")
-                                        if (role.see_family) append(" · видит семью")
-                                    }
-                                    Text(flags, style = MaterialTheme.typography.bodySmall)
-                                }
-                                if (!role.system) {
-                                    TextButton(onClick = { dropRole = role.code }) { Text("Удалить") }
-                                }
+        }
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Типы задач", style = MaterialTheme.typography.titleMedium)
+                    state.taskTypes.forEach { item ->
+                        TaskTypeEditor(
+                            item = item,
+                            enabled = !state.loading,
+                            onSave = { title, color -> vm.saveTaskType(item.id, title, color) },
+                            onDelete = { vm.deleteTaskType(item.id) },
+                        )
+                    }
+                    var addType by remember { mutableStateOf(false) }
+                    TextButton(onClick = { addType = !addType }) { Text(if (addType) "Свернуть" else "Новый тип") }
+                    if (addType) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TypeColorDot(state.newTypeColor, vm::onNewTypeColor)
+                            OutlinedTextField(
+                                value = state.newTypeTitle,
+                                onValueChange = vm::onNewTypeTitle,
+                                placeholder = { Text("Новый тип") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(onClick = vm::addTaskType, enabled = !state.loading) {
+                                Icon(Icons.Outlined.Check, contentDescription = "Добавить тип")
                             }
                         }
-                        val pending = dropRole
-                        if (pending != null) {
-                            AlertDialog(
-                                onDismissRequest = { dropRole = null },
-                                title = { Text("Удалить роль?") },
-                                confirmButton = {
-                                    TextButton(onClick = {
-                                        dropRole = null
-                                        vm.deleteRole(pending)
-                                    }) { Text("Удалить") }
-                                },
-                                dismissButton = {
-                                    TextButton(onClick = { dropRole = null }) { Text("Отмена") }
-                                },
+                    }
+                }
+            }
+        }
+        if (state.isAdmin) {
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Роли", style = MaterialTheme.typography.titleMedium)
+                        state.roles.forEach { role ->
+                            RoleEditor(
+                                role = role,
+                                enabled = !state.loading,
+                                onSave = { title, admin, seeFamily -> vm.saveRole(role.code, title, admin, seeFamily) },
+                                onDelete = { vm.deleteRole(role.code) },
                             )
+                        }
+                        var addRole by remember { mutableStateOf(false) }
+                        TextButton(onClick = { addRole = !addRole }) { Text(if (addRole) "Свернуть" else "Новая роль") }
+                        if (addRole) {
+                            OutlinedTextField(state.newRoleCode, vm::onNewRoleCode, placeholder = { Text("guest") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(state.newRoleTitle, vm::onNewRoleTitle, placeholder = { Text("Гость") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = state.newRoleAdmin, onCheckedChange = vm::onNewRoleAdmin)
+                                Text("Админ")
+                                Checkbox(checked = state.newRoleSeeFamily, onCheckedChange = vm::onNewRoleSeeFamily)
+                                Text("Семья")
+                                Spacer(Modifier.weight(1f))
+                                IconButton(onClick = vm::addRole, enabled = !state.loading) {
+                                    Icon(Icons.Outlined.Check, contentDescription = "Добавить роль")
+                                }
+                            }
                         }
                     }
                 }
@@ -974,6 +983,7 @@ private fun CalendarScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
                         )
                     }
                     dayTasks.forEach { task ->
+                        val type = state.taskTypes.find { it.id == task.type_id }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -983,6 +993,7 @@ private fun CalendarScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
                                 Text(
                                     buildString {
                                         append("задача")
+                                        type?.title?.let { append(" · $it") }
                                         task.due_at?.take(10)?.let { due ->
                                             val parsed = runCatching { LocalDate.parse(due) }.getOrNull()
                                             if (parsed != null) {
@@ -993,7 +1004,7 @@ private fun CalendarScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
                                         if (task.status == "review") append(" · к проверке")
                                     },
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = type?.let { parseTypeColor(it.color) } ?: MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             TextButton(onClick = { vm.openTab("tasks") }) { Text("К задаче") }
@@ -1173,6 +1184,7 @@ private fun EventRow(event: EventDto, onDelete: () -> Unit) {
 private fun ArchiveTaskCard(
     task: TaskDto,
     assignee: String?,
+    type: TaskTypeDto?,
     canDelete: Boolean,
     onDelete: () -> Unit,
 ) {
@@ -1190,6 +1202,9 @@ private fun ArchiveTaskCard(
                     color = importanceColor(task.importance),
                     style = MaterialTheme.typography.labelMedium,
                 )
+                if (type != null) {
+                    Text(type.title, color = parseTypeColor(type.color), style = MaterialTheme.typography.labelMedium)
+                }
                 Text("архив · $who", style = MaterialTheme.typography.bodySmall)
                 if (!task.description.isNullOrBlank()) {
                     Text(task.description ?: "", style = MaterialTheme.typography.bodySmall)
@@ -1226,6 +1241,7 @@ private fun TaskDto.visibleTo(me: Int): Boolean {
 
 private fun TaskDto.matchesFilters(state: HubUiState): Boolean {
     if (state.taskHighOnly && importance != "high") return false
+    if (state.taskKindId != null && type_id != state.taskKindId) return false
     return when (state.taskWho) {
         "mine" -> assignee_id == state.userId || id < 0
         "author" -> created_by_id == state.userId || id < 0
@@ -1248,6 +1264,9 @@ private fun TaskFilters(state: HubUiState, vm: HubViewModel) {
         TaskFilterChip("Мне", state.taskWho == "mine") { vm.onTaskWho(if (state.taskWho == "mine") "all" else "mine") }
         TaskFilterChip("От меня", state.taskWho == "author") { vm.onTaskWho(if (state.taskWho == "author") "all" else "author") }
         TaskFilterChip("Высокие", state.taskHighOnly) { vm.onTaskHighOnly(!state.taskHighOnly) }
+        state.taskTypes.forEach { item ->
+            TaskFilterChip(item.title, state.taskKindId == item.id) { vm.onTaskKind(item.id) }
+        }
     }
 }
 
@@ -1288,11 +1307,13 @@ private fun importanceColor(code: String): Color = when (code) {
 private fun TaskCard(
     task: TaskDto,
     assignee: String?,
+    type: TaskTypeDto?,
     me: Int,
     onDone: () -> Unit,
     onReview: () -> Unit,
     onArchive: () -> Unit,
     onRemind: () -> Unit,
+    onEdit: () -> Unit,
 ) {
     val who = assignee ?: "без исполнителя"
     val due = task.due_at?.take(10)?.let { " · до $it" }.orEmpty()
@@ -1314,6 +1335,9 @@ private fun TaskCard(
                 color = importanceColor(task.importance),
                 style = MaterialTheme.typography.labelMedium,
             )
+            if (type != null) {
+                Text(type.title, color = parseTypeColor(type.color), style = MaterialTheme.typography.labelMedium)
+            }
             Text(
                 buildString {
                     if (task.id < 0) append("ждёт отправки · ")
@@ -1329,23 +1353,380 @@ private fun TaskCard(
             if (!task.description.isNullOrBlank()) {
                 Text(task.description ?: "", style = MaterialTheme.typography.bodySmall)
             }
-            if (showReview || showArchive || showDone || canRemind) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (showReview) {
-                        TextButton(onClick = onReview) { Text("К проверке") }
-                    }
-                    if (showArchive) {
-                        TextButton(onClick = onArchive) { Text("В архив") }
-                    }
-                    if (showDone) {
-                        TextButton(onClick = onDone) { Text("Сделано") }
-                    }
-                    if (canRemind) {
-                        TextButton(onClick = onRemind) { Text("Напомнить") }
-                    }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (showReview) {
+                    TextButton(onClick = onReview) { Text("К проверке") }
+                }
+                if (showArchive) {
+                    TextButton(onClick = onArchive) { Text("В архив") }
+                }
+                if (showDone) {
+                    TextButton(onClick = onDone) { Text("Сделано") }
+                }
+                if (canRemind) {
+                    TextButton(onClick = onRemind) { Text("Напомнить") }
+                }
+                IconButton(onClick = onEdit) {
+                    Icon(Icons.Outlined.Edit, contentDescription = "Изменить")
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TaskFormFields(
+    title: String,
+    onTitle: (String) -> Unit,
+    people: List<UserDto>,
+    assigneeId: Int?,
+    onAssignee: (Int?) -> Unit,
+    importance: String,
+    onImportance: (String) -> Unit,
+    types: List<TaskTypeDto>,
+    typeId: Int?,
+    onType: (Int?) -> Unit,
+    due: String,
+    onDue: (String) -> Unit,
+    allowClearDue: Boolean = true,
+    needsControl: Boolean,
+    onNeedsControl: (Boolean) -> Unit,
+    repeat: String,
+    onRepeat: (String) -> Unit,
+    repeatDays: String,
+    onToggleDay: (Int) -> Unit,
+    note: String,
+    onNote: (String) -> Unit,
+) {
+    OutlinedTextField(
+        value = title,
+        onValueChange = onTitle,
+        label = { Text("Название") },
+        placeholder = { Text("Вынести мусор") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    AssigneeField(
+        people = people,
+        selectedId = assigneeId,
+        onSelect = onAssignee,
+    )
+    TypeField(types = types, selectedId = typeId, onSelect = onType)
+    Text("Важность", style = MaterialTheme.typography.labelLarge)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        listOf(
+            "low" to "Низкая",
+            "normal" to "Обычная",
+            "high" to "Высокая",
+        ).forEach { (code, label) ->
+            val selected = importance == code
+            if (selected) {
+                Button(
+                    onClick = { onImportance(code) },
+                    modifier = Modifier.weight(1f),
+                ) { Text(label, maxLines = 1) }
+            } else {
+                OutlinedButton(
+                    onClick = { onImportance(code) },
+                    modifier = Modifier.weight(1f),
+                ) { Text(label, maxLines = 1) }
+            }
+        }
+    }
+    DateField(
+        label = "До какой даты",
+        value = due,
+        onPick = onDue,
+    )
+    if (allowClearDue && due.isNotBlank()) {
+        TextButton(onClick = { onDue("") }) { Text("Убрать дату") }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(
+            checked = needsControl,
+            onCheckedChange = onNeedsControl,
+        )
+        Text("Контролировать")
+    }
+    Text("Повтор", style = MaterialTheme.typography.labelLarge)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TaskFilterChip("Нет", repeat.isEmpty()) { onRepeat("") }
+        TaskFilterChip("Каждый день", repeat == "daily") { onRepeat("daily") }
+        TaskFilterChip("По дням", repeat == "weekly") { onRepeat("weekly") }
+    }
+    if (repeat == "weekly") {
+        val pickedDays = repeatDays.split(",").toSet()
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            listOf(1 to "Пн", 2 to "Вт", 3 to "Ср", 4 to "Чт", 5 to "Пт", 6 to "Сб", 7 to "Вс")
+                .forEach { (day, name) ->
+                    TaskFilterChip(name, pickedDays.contains(day.toString())) {
+                        onToggleDay(day)
+                    }
+                }
+        }
+    }
+    OutlinedTextField(
+        value = note,
+        onValueChange = onNote,
+        label = { Text("Заметка") },
+        placeholder = { Text("необязательно") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+private fun parseTypeColor(value: String): Color {
+    val hex = value.trim().removePrefix("#")
+    if (hex.length != 6) return Color(0xFF9A3B12)
+    return runCatching { Color(android.graphics.Color.parseColor("#$hex")) }.getOrDefault(Color(0xFF9A3B12))
+}
+
+@Composable
+private fun TypeField(types: List<TaskTypeDto>, selectedId: Int?, onSelect: (Int?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val selected = types.firstOrNull { it.id == selectedId }
+    Column {
+        Text("Тип", style = MaterialTheme.typography.labelLarge)
+        Box {
+            TextButton(onClick = { open = true }) {
+                Text(selected?.title ?: "без типа", color = selected?.let { parseTypeColor(it.color) } ?: MaterialTheme.colorScheme.primary)
+            }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                DropdownMenuItem(
+                    text = { Text("без типа") },
+                    onClick = {
+                        onSelect(null)
+                        open = false
+                    },
+                )
+                types.forEach { item ->
+                    DropdownMenuItem(
+                        text = { Text(item.title, color = parseTypeColor(item.color)) },
+                        onClick = {
+                            onSelect(item.id)
+                            open = false
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TypeColorDot(value: String, onChange: (String) -> Unit) {
+    val presets = listOf("#3F6B45", "#9A3B12", "#2F5D8C", "#8A6230", "#6B3F6B", "#3F5A6B")
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Box(
+            Modifier
+                .size(22.dp)
+                .clip(CircleShape)
+                .background(parseTypeColor(value))
+                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                .clickable { open = true },
+        )
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                presets.forEach { hex ->
+                    Box(
+                        Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(parseTypeColor(hex))
+                            .border(
+                                2.dp,
+                                if (value.equals(hex, ignoreCase = true)) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                                CircleShape,
+                            )
+                            .clickable {
+                                onChange(hex)
+                                open = false
+                            },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TaskTypeEditor(
+    item: TaskTypeDto,
+    enabled: Boolean,
+    onSave: (String, String) -> Unit,
+    onDelete: () -> Unit,
+) {
+    var title by remember(item.id, item.title) { mutableStateOf(item.title) }
+    var color by remember(item.id, item.color) { mutableStateOf(item.color) }
+    var confirm by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        TypeColorDot(color) { color = it }
+        OutlinedTextField(
+            value = title,
+            onValueChange = { title = it },
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(onClick = { onSave(title, color) }, enabled = enabled) {
+            Icon(Icons.Outlined.Check, contentDescription = "Сохранить тип")
+        }
+        IconButton(onClick = { confirm = true }) {
+            Icon(Icons.Outlined.Delete, contentDescription = "Удалить тип")
+        }
+    }
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text("Удалить тип?") },
+            text = { Text("Задачи останутся без типа.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirm = false
+                    onDelete()
+                }) { Text("Удалить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirm = false }) { Text("Отмена") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun MemberEditor(
+    person: UserDto,
+    roles: List<RoleDto>,
+    enabled: Boolean,
+    onSave: (String, String, String, String) -> Unit,
+    onDelete: () -> Unit,
+) {
+    var name by remember(person.id, person.display_name) { mutableStateOf(person.display_name) }
+    var login by remember(person.id, person.login) { mutableStateOf(person.login) }
+    var role by remember(person.id, person.role) { mutableStateOf(person.role) }
+    var password by remember(person.id) { mutableStateOf("") }
+    var confirm by remember { mutableStateOf(false) }
+    val titles = roles.associate { it.code to it.title }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                placeholder = { Text("Имя") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = {
+                onSave(name, login, role, password)
+                password = ""
+            }, enabled = enabled) {
+                Icon(Icons.Outlined.Check, contentDescription = "Сохранить ${person.display_name}")
+            }
+            IconButton(onClick = { confirm = true }) {
+                Icon(Icons.Outlined.Delete, contentDescription = "Удалить ${person.display_name}")
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            OutlinedTextField(
+                value = login,
+                onValueChange = { login = it },
+                placeholder = { Text("логин") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+            ChoiceField(
+                label = "Роль",
+                value = titles[role] ?: role,
+                options = roles.map { it.code to it.title }.ifEmpty { listOf("member" to "Член семьи") },
+                onPick = { role = it },
+            )
+        }
+        OutlinedTextField(
+            value = password,
+            onValueChange = { password = it },
+            placeholder = { Text("пароль, пусто — не менять") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text("Удалить человека?") },
+            text = { Text("Сессия этого человека закроется, задачи останутся без исполнителя.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirm = false
+                    onDelete()
+                }) { Text("Удалить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirm = false }) { Text("Отмена") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun RoleEditor(
+    role: RoleDto,
+    enabled: Boolean,
+    onSave: (String, Boolean, Boolean) -> Unit,
+    onDelete: () -> Unit,
+) {
+    var title by remember(role.code, role.title) { mutableStateOf(role.title) }
+    var admin by remember(role.code, role.admin) { mutableStateOf(role.admin) }
+    var seeFamily by remember(role.code, role.see_family) { mutableStateOf(role.see_family) }
+    var confirm by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            OutlinedTextField(
+                value = title,
+                onValueChange = { title = it },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = { onSave(title, admin, seeFamily) }, enabled = enabled) {
+                Icon(Icons.Outlined.Check, contentDescription = "Сохранить роль")
+            }
+            if (!role.system) {
+                IconButton(onClick = { confirm = true }) {
+                    Icon(Icons.Outlined.Delete, contentDescription = "Удалить роль")
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(role.code, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Checkbox(checked = admin, onCheckedChange = { if (!role.system) admin = it }, enabled = !role.system)
+            Text("админ", style = MaterialTheme.typography.bodySmall)
+            Checkbox(checked = seeFamily, onCheckedChange = { if (!role.system) seeFamily = it }, enabled = !role.system)
+            Text("семья", style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text("Удалить роль?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirm = false
+                    onDelete()
+                }) { Text("Удалить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirm = false }) { Text("Отмена") }
+            },
+        )
     }
 }
 
