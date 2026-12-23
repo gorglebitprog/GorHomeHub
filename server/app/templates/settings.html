@@ -42,6 +42,19 @@
 
   {% if is_admin %}
   <section class="card">
+    <h2>Кто дома</h2>
+    <p class="empty">Хаб опрашивает роутер, показывает вкладку и присылает уведомления, когда кто-то появляется в домашнем Wi‑Fi.</p>
+    <form method="post" action="/web/settings/presence" class="stack">
+      <label class="dict-flag">
+        <input type="checkbox" name="enabled" value="1" {% if presence_enabled %}checked{% endif %}>
+        Следить, кто дома
+      </label>
+      <button type="submit">Сохранить</button>
+    </form>
+  </section>
+
+  {% if presence_enabled %}
+  <section class="card">
     <h2>Роутер Wi‑Fi</h2>
     <p class="empty">Нужен, чтобы вкладка «Кто дома» видела устройства в сети. Тип «Авто» отличает Tenda от Keenetic.</p>
     <form method="post" action="/web/settings/router" class="stack">
@@ -64,6 +77,7 @@
       <button type="submit">Сохранить роутер</button>
     </form>
   </section>
+  {% endif %}
 
   <section class="card">
     <h2>Админ</h2>

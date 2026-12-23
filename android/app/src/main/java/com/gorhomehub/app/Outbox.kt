@@ -18,6 +18,7 @@ data class OutboxEntry(
     val needsControl: Boolean = false,
     val repeatRule: String = "",
     val repeatDays: String = "",
+    val typeId: Int? = null,
     val yearly: Boolean = false,
     val personId: Int? = null,
     val taskId: Int? = null,
@@ -53,6 +54,48 @@ class Outbox(context: Context) {
         write(rows)
     }
 
+    fun replaceCreate(
+        localId: Int,
+        title: String,
+        description: String?,
+        assigneeId: Int?,
+        dueAt: String?,
+        importance: String,
+        needsControl: Boolean,
+        repeatRule: String,
+        repeatDays: String,
+        typeId: Int?,
+    ): Boolean = synchronized(lock) {
+        val rows = read()
+        val index = rows.indexOfFirst { it.kind == TASK_CREATE && it.localId == localId }
+        if (index < 0) return false
+        rows[index] = rows[index].copy(
+            title = title,
+            description = description,
+            assigneeId = assigneeId,
+            dueAt = dueAt,
+            importance = importance,
+            needsControl = needsControl,
+            repeatRule = repeatRule,
+            repeatDays = repeatDays,
+            typeId = typeId,
+        )
+        write(rows)
+        true
+    }
+
+    fun upsertTaskUpdate(entry: OutboxEntry) = synchronized(lock) {
+        val rows = read()
+        rows.removeAll {
+            it.kind == TASK_UPDATE && (
+                (entry.taskId != null && it.taskId == entry.taskId) ||
+                    (entry.taskLocalId != null && it.taskLocalId == entry.taskLocalId)
+                )
+        }
+        rows.add(entry)
+        write(rows)
+    }
+
     fun remove(localId: Int) = synchronized(lock) {
         write(read().filter { it.localId != localId })
     }
@@ -79,6 +122,7 @@ class Outbox(context: Context) {
                             item.needsControl,
                             item.repeatRule,
                             item.repeatDays,
+                            item.typeId,
                         )
                         taskIds[item.localId] = created.id
                     }
@@ -97,6 +141,23 @@ class Outbox(context: Context) {
                     TASK_DELETE -> {
                         val id = item.taskId ?: taskIds[item.taskLocalId ?: -1]
                         if (id != null) api.deleteTask(id)
+                    }
+                    TASK_UPDATE -> {
+                        val id = item.taskId ?: taskIds[item.taskLocalId ?: -1]
+                        if (id != null) {
+                            api.updateTask(
+                                id,
+                                item.title,
+                                item.description,
+                                item.assigneeId,
+                                item.dueAt,
+                                item.importance,
+                                item.needsControl,
+                                item.repeatRule,
+                                item.repeatDays,
+                                item.typeId,
+                            )
+                        }
                     }
                     EVENT_CREATE -> {
                         val created = api.createEvent(item.title, item.startDate, item.notes, item.yearly, item.personId)
@@ -132,28 +193,40 @@ class Outbox(context: Context) {
         val droppedLocals = rows.filter { it.kind == TASK_DELETE }.mapNotNull { it.taskLocalId }.toSet()
         val doneLocals = rows.filter { it.kind == TASK_DONE }.mapNotNull { it.taskLocalId }.toSet()
         val reviewLocals = rows.filter { it.kind == TASK_REVIEW }.mapNotNull { it.taskLocalId }.toSet()
+        val updates = rows.filter { it.kind == TASK_UPDATE }
         return rows.filter { it.kind == TASK_CREATE && it.localId !in droppedLocals }.map { entry ->
             val done = entry.localId in doneLocals
             val review = entry.localId in reviewLocals
+            val edited = updates.lastOrNull { it.taskLocalId == entry.localId }
             TaskDto(
                 id = -entry.localId,
                 household_id = 0,
-                title = entry.title,
-                description = entry.description,
-                assignee_id = entry.assigneeId,
+                title = edited?.title ?: entry.title,
+                description = if (edited != null) edited.description else entry.description,
+                assignee_id = if (edited != null) edited.assigneeId else entry.assigneeId,
                 status = when {
                     done -> "done"
                     review -> "review"
                     else -> "open"
                 },
-                importance = entry.importance,
-                needs_control = entry.needsControl,
-                repeat_rule = entry.repeatRule,
-                repeat_days = entry.repeatDays,
+                importance = edited?.importance ?: entry.importance,
+                needs_control = edited?.needsControl ?: entry.needsControl,
+                repeat_rule = edited?.repeatRule ?: entry.repeatRule,
+                repeat_days = edited?.repeatDays ?: entry.repeatDays,
                 archived = done,
-                due_at = entry.dueAt,
+                type_id = if (edited != null) edited.typeId else entry.typeId,
+                due_at = if (edited != null) edited.dueAt else entry.dueAt,
             )
         }
+    }
+
+    fun pendingServerTaskUpdates(): Map<Int, OutboxEntry> {
+        val latest = linkedMapOf<Int, OutboxEntry>()
+        for (item in list()) {
+            val taskId = item.taskId
+            if (item.kind == TASK_UPDATE && taskId != null) latest[taskId] = item
+        }
+        return latest
     }
 
     fun pendingServerTaskDones(): Set<Int> {
@@ -205,6 +278,7 @@ class Outbox(context: Context) {
         const val TASK_REVIEW = "task_review"
         const val TASK_REMIND = "task_remind"
         const val TASK_DELETE = "task_delete"
+        const val TASK_UPDATE = "task_update"
         const val EVENT_CREATE = "event_create"
         const val EVENT_DELETE = "event_delete"
         private const val ITEMS = "items"

@@ -9,7 +9,7 @@ from app.db import get_db
 from app.hotspot import normalize_mac
 from app.models import ArrivalEvent, PresenceMemberState, User
 from app.router_clients import fetch_hotspot_hosts
-from app.settings_store import get_router_config
+from app.settings_store import get_router_config, presence_enabled
 
 log = logging.getLogger("gorhomehub.presence")
 router = APIRouter(prefix="/presence", tags=["presence"])
@@ -38,6 +38,7 @@ class UnknownHost(BaseModel):
 
 
 class PresenceOut(BaseModel):
+    enabled: bool = True
     router_ok: bool
     error: str | None = None
     members: list[MemberPresence]
@@ -63,6 +64,9 @@ def presence(db: Session = Depends(get_db)) -> PresenceOut:
 
 @router.get("/arrivals", response_model=ArrivalsOut)
 def list_arrivals(after_id: int = 0, db: Session = Depends(get_db)) -> ArrivalsOut:
+    if not presence_enabled(db):
+        last = db.query(func.max(ArrivalEvent.id)).scalar() or 0
+        return ArrivalsOut(items=[], last_id=int(last))
     rows = (
         db.query(ArrivalEvent)
         .filter(ArrivalEvent.id > after_id)
@@ -86,6 +90,8 @@ def list_arrivals(after_id: int = 0, db: Session = Depends(get_db)) -> ArrivalsO
 
 
 def snapshot_presence(db: Session) -> PresenceOut:
+    if not presence_enabled(db):
+        return PresenceOut(enabled=False, router_ok=False, members=[], unknown_hosts=[])
     result = _read_router(db)
     if result.router_ok:
         _record_arrivals(db, result.members)

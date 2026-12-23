@@ -3,6 +3,7 @@ package com.gorhomehub.app
 object ArrivalPoller {
     fun poll(app: GorHomeHubApp) {
         if (!app.session.isLoggedIn) return
+        if (!app.session.presenceEnabled) return
         val seed = app.session.lastArrivalId == 0
         while (true) {
             val previous = app.session.lastArrivalId

@@ -91,7 +91,7 @@ def require_admin(request: Request, db: Session) -> User:
 
 def wants_json(request: Request) -> bool:
     path = request.url.path
-    if path.startswith(("/users", "/households", "/tasks", "/auth", "/events", "/presence", "/openapi.json")):
+    if path.startswith(("/users", "/households", "/tasks", "/task-types", "/auth", "/events", "/presence", "/setup", "/openapi.json")):
         return True
     accept = request.headers.get("accept", "")
     return "application/json" in accept and "text/html" not in accept

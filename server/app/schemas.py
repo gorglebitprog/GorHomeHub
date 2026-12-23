@@ -44,6 +44,7 @@ class TaskCreate(BaseModel):
     needs_control: bool = False
     repeat_rule: str = ""
     repeat_days: str = ""
+    type_id: int | None = None
 
 
 class TaskUpdate(BaseModel):
@@ -56,6 +57,7 @@ class TaskUpdate(BaseModel):
     needs_control: bool | None = None
     repeat_rule: str | None = None
     repeat_days: str | None = None
+    type_id: int | None = None
 
 
 class TaskOut(BaseModel):
@@ -72,6 +74,7 @@ class TaskOut(BaseModel):
     repeat_rule: str = ""
     repeat_days: str = ""
     archived: bool = False
+    type_id: int | None = None
     due_at: datetime | None
     created_at: datetime
     updated_at: datetime

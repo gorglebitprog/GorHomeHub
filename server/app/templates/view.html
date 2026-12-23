@@ -12,9 +12,6 @@
           {% for col in table.columns %}
           <th>{{ col }}</th>
           {% endfor %}
-          {% if table.name in ["users", "tasks"] %}
-          <th></th>
-          {% endif %}
         </tr>
       </thead>
       <tbody>
@@ -23,27 +20,6 @@
           {% for cell in row.cells %}
           <td>{{ cell }}</td>
           {% endfor %}
-          {% if table.name == "users" %}
-          <td>
-            <div class="actions">
-              <a href="/edit/users/{{ row.id }}">Изменить</a>
-              <form method="post" action="/web/users/{{ row.id }}/delete"
-                    onsubmit="return confirm('Удалить user?');">
-                <button type="submit" class="ghost">Удалить</button>
-              </form>
-            </div>
-          </td>
-          {% elif table.name == "tasks" %}
-          <td>
-            <div class="actions">
-              <a href="/edit/tasks/{{ row.id }}">Изменить</a>
-              <form method="post" action="/web/tasks/{{ row.id }}/delete"
-                    onsubmit="return confirm('Убрать task #{{ row.id }} в архив?');">
-                <button type="submit" class="ghost">В архив</button>
-              </form>
-            </div>
-          </td>
-          {% endif %}
         </tr>
         {% endfor %}
       </tbody>

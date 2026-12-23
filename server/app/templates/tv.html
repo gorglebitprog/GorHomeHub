@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="refresh" content="30">
   <title>{{ household.name }} — доска</title>
-  <link rel="stylesheet" href="/static/style.css?v=theme3">
+  <link rel="stylesheet" href="/static/style.css?v=theme12">
   <script>
     try { if (localStorage.getItem("ghh-theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch (e) {}
   </script>
@@ -25,6 +25,7 @@
     </header>
 
     <div class="board-grid">
+      {% if presence_enabled %}
       <section class="board-card" aria-label="Кто дома">
         <h2>Кто дома <em>{{ board.home_count }}</em></h2>
         {% if board.members %}
@@ -43,13 +44,14 @@
         <p class="empty">В семье пока никого.</p>
         {% endif %}
       </section>
+      {% endif %}
 
       <section class="board-card tasks" aria-label="Задачи">
         <h2>Сделать <em>{{ board.tasks|length }}{% if board.task_more %}+{% endif %}</em></h2>
         {% if board.tasks %}
         <ul class="board-tasks">
           {% for task in board.tasks %}
-          <li>
+          <li {% if task.color %}class="task-typed" style="--type-color: {{ task.color }}"{% endif %}>
             <span class="mark {{ task.importance }}"></span>
             <div>
               <strong>{{ task.title }}</strong>

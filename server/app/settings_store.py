@@ -27,3 +27,11 @@ def get_router_config(db: Session) -> dict[str, str]:
     password = get_setting(db, "router_password") or get_setting(db, "keenetic_password")
     kind = get_setting(db, "router_type", "auto") or "auto"
     return {"url": url, "login": login, "password": password, "kind": kind}
+
+
+def presence_enabled(db: Session) -> bool:
+    return get_setting(db, "presence_enabled", "1") != "0"
+
+
+def set_presence_enabled(db: Session, enabled: bool) -> None:
+    set_setting(db, "presence_enabled", "1" if enabled else "0")

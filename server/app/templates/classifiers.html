@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Классификаторы{% endblock %}
+{% block content %}
+<div class="grid settings-grid classifiers">
+  <section class="card">
+    <h2>Члены семьи</h2>
+    {% for person in people %}
+    {% if is_admin %}
+    <div class="dict-row member-dict">
+      <form method="post" action="/web/users/{{ person.id }}" class="dict-main">
+        <input type="hidden" name="back" value="classifiers">
+        <input type="hidden" name="wifi_mac" value="{{ person.wifi_mac or '' }}">
+        <input name="display_name" required maxlength="100" value="{{ person.display_name }}" aria-label="Имя {{ person.display_name }}">
+        <input name="login" required minlength="2" maxlength="50" value="{{ person.login }}" aria-label="Логин {{ person.display_name }}">
+        <select name="role" aria-label="Роль {{ person.display_name }}">
+          {% for role in roles %}
+          <option value="{{ role.code }}" {% if role.code == person.role %}selected{% endif %}>{{ role.title }}</option>
+          {% endfor %}
+        </select>
+        <input name="password" type="password" minlength="4" placeholder="пароль" autocomplete="new-password" aria-label="Новый пароль {{ person.display_name }}">
+        <button type="submit" class="icon-btn" aria-label="Сохранить {{ person.display_name }}" title="Сохранить">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+        </button>
+      </form>
+      <form method="post" action="/web/users/{{ person.id }}/delete"
+            onsubmit="return confirm('Удалить {{ person.display_name }}?');">
+        <input type="hidden" name="back" value="classifiers">
+        <button type="submit" class="icon-btn" aria-label="Удалить {{ person.display_name }}" title="Удалить">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+        </button>
+      </form>
+    </div>
+    {% else %}
+    <div class="dict-row">
+      <strong>{{ person.display_name }}</strong>
+      <span class="dict-code">{{ person.login }} · {{ role_titles.get(person.role, person.role) }}</span>
+    </div>
+    {% endif %}
+    {% endfor %}
+    {% if is_admin %}
+    <details class="dict-add">
+      <summary>Новый член семьи</summary>
+      <form method="post" action="/web/users" class="dict-add-role">
+        <input type="hidden" name="back" value="classifiers">
+        <input name="display_name" required maxlength="100" placeholder="Папа" aria-label="Имя">
+        <input name="login" required minlength="2" maxlength="50" placeholder="dad" aria-label="Логин">
+        <select name="role" aria-label="Роль">
+          {% for role in roles %}
+          <option value="{{ role.code }}" {% if role.code == 'member' %}selected{% endif %}>{{ role.title }}</option>
+          {% endfor %}
+        </select>
+        <input name="password" type="password" required minlength="4" placeholder="пароль" autocomplete="new-password" aria-label="Пароль">
+        <button type="submit">Добавить</button>
+      </form>
+    </details>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Типы задач</h2>
+    {% for item in task_types %}
+    <div class="dict-row">
+      <form method="post" action="/web/settings/task-types/{{ item.id }}" class="dict-main">
+        <input type="color" name="color" value="{{ item.color|lower }}" aria-label="Цвет типа {{ item.title }}">
+        <input name="title" required maxlength="40" value="{{ item.title }}" aria-label="Название типа">
+        <button type="submit" class="icon-btn" aria-label="Сохранить тип {{ item.title }}" title="Сохранить">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+        </button>
+      </form>
+      <form method="post" action="/web/settings/task-types/{{ item.id }}/delete"
+            onsubmit="return confirm('Удалить тип {{ item.title }}? Задачи останутся без типа.');">
+        <button type="submit" class="icon-btn" aria-label="Удалить тип {{ item.title }}" title="Удалить">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+        </button>
+      </form>
+    </div>
+    {% endfor %}
+    <details class="dict-add">
+      <summary>Новый тип</summary>
+      <form method="post" action="/web/settings/task-types" class="dict-main">
+        <input type="color" name="color" value="#9a3b12" aria-label="Цвет нового типа">
+        <input name="title" required maxlength="40" placeholder="Новый тип">
+        <button type="submit">Добавить</button>
+      </form>
+    </details>
+  </section>
+
+  {% if is_admin %}
+  <section class="card">
+    <h2>Роли</h2>
+    {% for role in roles %}
+    <div class="dict-row role-dict">
+      <form method="post" action="/web/roles/{{ role.code }}" class="dict-main">
+        <input name="title" required maxlength="80" value="{{ role.title }}" aria-label="Название роли {{ role.title }}">
+        <span class="dict-code">{{ role.code }}</span>
+        {% if role.system %}
+        <input type="hidden" name="admin" value="{% if role.admin %}1{% endif %}">
+        <input type="hidden" name="see_family" value="{% if role.see_family %}1{% endif %}">
+        <label class="dict-flag"><input type="checkbox" disabled {% if role.admin %}checked{% endif %}> админ</label>
+        <label class="dict-flag"><input type="checkbox" disabled {% if role.see_family %}checked{% endif %}> семья</label>
+        {% else %}
+        <label class="dict-flag"><input type="checkbox" name="admin" value="1" {% if role.admin %}checked{% endif %}> админ</label>
+        <label class="dict-flag"><input type="checkbox" name="see_family" value="1" {% if role.see_family %}checked{% endif %}> семья</label>
+        {% endif %}
+        <button type="submit" class="icon-btn" aria-label="Сохранить роль {{ role.title }}" title="Сохранить">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+        </button>
+      </form>
+      {% if not role.system %}
+      <form method="post" action="/web/roles/{{ role.code }}/delete"
+            onsubmit="return confirm('Удалить роль {{ role.title }}?');">
+        <button type="submit" class="icon-btn" aria-label="Удалить роль {{ role.title }}" title="Удалить">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+        </button>
+      </form>
+      {% endif %}
+    </div>
+    {% endfor %}
+    <details class="dict-add">
+      <summary>Новая роль</summary>
+      <form method="post" action="/web/roles" class="dict-add-role">
+        <input name="code" required minlength="2" maxlength="20" placeholder="guest" pattern="[A-Za-z][A-Za-z0-9_]{1,19}" aria-label="Код роли">
+        <input name="title" required maxlength="80" placeholder="Гость" aria-label="Название роли">
+        <label class="dict-flag"><input type="checkbox" name="admin" value="1"> админ</label>
+        <label class="dict-flag"><input type="checkbox" name="see_family" value="1"> семья</label>
+        <button type="submit">Добавить</button>
+      </form>
+    </details>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

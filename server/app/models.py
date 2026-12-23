@@ -69,6 +69,15 @@ class EventKind(str, Enum):
     other = "other"
 
 
+class TaskType(Base):
+    __tablename__ = "task_types"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(40), unique=True)
+    color: Mapped[str] = mapped_column(String(7), default="#9A3B12")
+    sort_order: Mapped[int] = mapped_column(default=0, server_default="0")
+
+
 class Household(Base):
     __tablename__ = "households"
 
@@ -119,6 +128,7 @@ class Task(Base):
     repeat_rule: Mapped[str] = mapped_column(String(20), default="", server_default="''")
     repeat_days: Mapped[str] = mapped_column(String(20), default="", server_default="''")
     archived: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    type_id: Mapped[int | None] = mapped_column(ForeignKey("task_types.id"), nullable=True)
     due_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
@@ -129,6 +139,7 @@ class Task(Base):
         foreign_keys=[assignee_id],
     )
     creator: Mapped[User | None] = relationship(foreign_keys=[created_by_id])
+    task_type: Mapped["TaskType | None"] = relationship()
 
     def repeat_label(self) -> str:
         if self.repeat_rule == "daily":

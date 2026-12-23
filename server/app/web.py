@@ -31,25 +31,30 @@ from app.models import (
     Task,
     TaskImportance,
     TaskStatus,
+    TaskType,
     User,
     UserRole,
     importance_rank,
 )
 from app.hotspot import normalize_mac
 from app.routers.events import to_out
+from app.routers.roles import clean_code, clean_role_title
+from app.routers.task_types import clean_color, clean_title
 from app.routers.tasks import (
+    apply_task_content,
     change_task_status,
     clean_repeat,
     purge_archived_task,
     record_reminder,
     roll_overdue_tasks,
+    task_edit_error,
     task_readable,
 )
 from app.routers.presence import presence as load_presence
-from app.settings_store import get_router_config, get_setting, set_setting
+from app.settings_store import get_router_config, get_setting, presence_enabled, set_presence_enabled, set_setting
 from app.tailscale import tailscale_ipv4
 from app.security import hash_password, verify_password
-from app.seed import seed_default_household
+from app.seed import seed_default_household, seed_task_types
 
 templates = Jinja2Templates(directory="app/templates")
 router = APIRouter(tags=["web"])
@@ -63,12 +68,14 @@ def _ctx(
     ok: str | None = None,
 ) -> dict:
     household = seed_default_household(db)
+    seed_task_types(db)
     roll_overdue_tasks(db)
     households = db.query(Household).order_by(Household.id).all()
     people = db.query(User).order_by(User.id).all()
+    task_types = db.query(TaskType).order_by(TaskType.sort_order, TaskType.id).all()
     tasks = (
         db.query(Task)
-        .options(joinedload(Task.assignee))
+        .options(joinedload(Task.assignee), joinedload(Task.task_type))
         .order_by(Task.id)
         .all()
     )
@@ -89,6 +96,7 @@ def _ctx(
         "household": household,
         "households": households or [household],
         "people": people,
+        "task_types": task_types,
         "tasks": tasks,
         "events": event_rows,
         "error": error,
@@ -101,6 +109,7 @@ def _ctx(
         "current_user": current_user,
         "is_admin": admin,
         "can_see_family": can_see_family(current_user, db),
+        "presence_enabled": presence_enabled(db),
         "db_path": str(DB_PATH),
         "tailscale_ipv4": ts_ip,
         "tailscale_url": f"http://{ts_ip}:8000" if ts_ip else "",
@@ -126,6 +135,7 @@ def _render(
         "view": "view.html",
         "create": "create.html",
         "settings": "settings.html",
+        "classifiers": "classifiers.html",
         "calendar": "calendar.html",
         "home": "home.html",
         "tasks": "tasks.html",
@@ -263,6 +273,8 @@ def _board_payload(ctx: dict, presence) -> dict:
     shown = []
     for task in open_tasks[:6]:
         bits = ["к проверке"] if task.status == TaskStatus.review.value else []
+        if task.task_type is not None:
+            bits.append(task.task_type.title)
         bits.append(task.assignee.display_name if task.assignee is not None else "без исполнителя")
         if task.due_at is not None:
             bits.append(_short_day(task.due_at.date(), today))
@@ -274,6 +286,7 @@ def _board_payload(ctx: dict, presence) -> dict:
                 "title": task.title,
                 "importance": task.importance,
                 "meta": " · ".join(bits),
+                "color": task.task_type.color if task.task_type is not None else "",
             }
         )
     members = sorted(presence.members, key=lambda member: (not member.home, member.display_name.lower()))
@@ -624,7 +637,7 @@ def family_page(
     if not can_see_family(_me(request), db):
         return RedirectResponse("/dela", status_code=303)
     ctx = _ctx(request, db, "family", error, ok)
-    if is_admin(_me(request), db):
+    if is_admin(_me(request), db) and presence_enabled(db):
         presence = load_presence(db)
         ctx["unknown_hosts"] = presence.unknown_hosts
     else:
@@ -635,18 +648,77 @@ def family_page(
 @router.post("/web/roles/{code}/delete")
 def delete_role(code: str, request: Request, db: Session = Depends(get_db)):
     if not is_admin(_me(request), db):
-        return RedirectResponse("/family", status_code=303)
+        return RedirectResponse("/classifiers", status_code=303)
     row = db.get(Role, code)
     if row is None:
-        return RedirectResponse("/family?error=Роль не найдена", status_code=303)
+        return RedirectResponse(_classifiers_back(error="Роль не найдена"), status_code=303)
     if row.system:
-        return RedirectResponse("/family?error=Системную роль нельзя удалить", status_code=303)
+        return RedirectResponse(_classifiers_back(error="Системную роль нельзя удалить"), status_code=303)
     used = db.query(User).filter(User.role == code).count()
     if used:
-        return RedirectResponse("/family?error=Роль назначена людям", status_code=303)
+        return RedirectResponse(_classifiers_back(error="Роль назначена людям"), status_code=303)
     db.delete(row)
     db.commit()
-    return RedirectResponse("/family?ok=Роль удалена", status_code=303)
+    return RedirectResponse(_classifiers_back(ok="Роль удалена"), status_code=303)
+
+
+@router.get("/classifiers", response_class=HTMLResponse)
+def classifiers_page(
+    request: Request,
+    error: str | None = None,
+    ok: str | None = None,
+    db: Session = Depends(get_db),
+):
+    return _render(request, db, "classifiers", error, ok)
+
+
+@router.post("/web/roles")
+def add_role(
+    request: Request,
+    code: str = Form(),
+    title: str = Form(),
+    admin: str = Form(""),
+    see_family: str = Form(""),
+    db: Session = Depends(get_db),
+):
+    if not is_admin(_me(request), db):
+        return RedirectResponse(_classifiers_back(error="Роли меняет только администратор"), status_code=303)
+    role_code = clean_code(code)
+    name = clean_role_title(title)
+    if role_code is None:
+        return RedirectResponse(_classifiers_back(error="Код роли: латиница, от 2 знаков"), status_code=303)
+    if not name:
+        return RedirectResponse(_classifiers_back(error="Нужно название роли"), status_code=303)
+    if db.get(Role, role_code) is not None:
+        return RedirectResponse(_classifiers_back(error="Такая роль уже есть"), status_code=303)
+    db.add(Role(code=role_code, title=name, admin=admin == "1", see_family=see_family == "1", system=False))
+    db.commit()
+    return RedirectResponse(_classifiers_back(ok="Роль добавлена"), status_code=303)
+
+
+@router.post("/web/roles/{code}")
+def save_role(
+    code: str,
+    request: Request,
+    title: str = Form(),
+    admin: str = Form(""),
+    see_family: str = Form(""),
+    db: Session = Depends(get_db),
+):
+    if not is_admin(_me(request), db):
+        return RedirectResponse(_classifiers_back(error="Роли меняет только администратор"), status_code=303)
+    row = db.get(Role, code)
+    if row is None:
+        return RedirectResponse(_classifiers_back(error="Роль не найдена"), status_code=303)
+    name = clean_role_title(title)
+    if not name:
+        return RedirectResponse(_classifiers_back(error="Нужно название роли"), status_code=303)
+    row.title = name
+    if not row.system:
+        row.admin = admin == "1"
+        row.see_family = see_family == "1"
+    db.commit()
+    return RedirectResponse(_classifiers_back(ok="Роль сохранена"), status_code=303)
 
 
 @router.get("/settings", response_class=HTMLResponse)
@@ -657,6 +729,92 @@ def settings_page(
     db: Session = Depends(get_db),
 ):
     return _render(request, db, "settings", error, ok)
+
+
+def _settings_back(ok: str | None = None, error: str | None = None) -> str:
+    if error:
+        return f"/settings?error={quote(error)}"
+    if ok:
+        return f"/settings?ok={quote(ok)}"
+    return "/settings"
+
+
+def _classifiers_back(ok: str | None = None, error: str | None = None) -> str:
+    if error:
+        return f"/classifiers?error={quote(error)}"
+    if ok:
+        return f"/classifiers?ok={quote(ok)}"
+    return "/classifiers"
+
+
+def _parse_type_id(db: Session, raw: str) -> int | None | str:
+    text = (raw or "").strip()
+    if not text:
+        return None
+    if not text.isdigit():
+        return "Такого типа нет"
+    type_id = int(text)
+    if db.get(TaskType, type_id) is None:
+        return "Такого типа нет"
+    return type_id
+
+
+@router.post("/web/settings/task-types")
+def add_task_type(
+    request: Request,
+    title: str = Form(),
+    color: str = Form("#9A3B12"),
+    db: Session = Depends(get_db),
+):
+    name = clean_title(title)
+    picked = clean_color(color)
+    if not name:
+        return RedirectResponse(_classifiers_back(error="Нужно название типа"), status_code=303)
+    if picked is None:
+        return RedirectResponse(_classifiers_back(error="Цвет в формате #RRGGBB"), status_code=303)
+    if db.query(TaskType).filter(TaskType.title == name).first() is not None:
+        return RedirectResponse(_classifiers_back(error="Такой тип уже есть"), status_code=303)
+    last = db.query(TaskType).order_by(TaskType.sort_order.desc(), TaskType.id.desc()).first()
+    db.add(TaskType(title=name, color=picked, sort_order=(last.sort_order + 1) if last else 1))
+    db.commit()
+    return RedirectResponse(_classifiers_back(ok="Тип добавлен"), status_code=303)
+
+
+@router.post("/web/settings/task-types/{type_id}")
+def save_task_type(
+    type_id: int,
+    request: Request,
+    title: str = Form(),
+    color: str = Form(),
+    db: Session = Depends(get_db),
+):
+    row = db.get(TaskType, type_id)
+    if row is None:
+        return RedirectResponse(_classifiers_back(error="Тип не найден"), status_code=303)
+    name = clean_title(title)
+    picked = clean_color(color)
+    if not name:
+        return RedirectResponse(_classifiers_back(error="Нужно название типа"), status_code=303)
+    if picked is None:
+        return RedirectResponse(_classifiers_back(error="Цвет в формате #RRGGBB"), status_code=303)
+    clash = db.query(TaskType).filter(TaskType.title == name, TaskType.id != type_id).first()
+    if clash is not None:
+        return RedirectResponse(_classifiers_back(error="Такой тип уже есть"), status_code=303)
+    row.title = name
+    row.color = picked
+    db.commit()
+    return RedirectResponse(_classifiers_back(ok="Тип сохранён"), status_code=303)
+
+
+@router.post("/web/settings/task-types/{type_id}/delete")
+def remove_task_type(type_id: int, request: Request, db: Session = Depends(get_db)):
+    row = db.get(TaskType, type_id)
+    if row is None:
+        return RedirectResponse(_classifiers_back(error="Тип не найден"), status_code=303)
+    db.query(Task).filter(Task.type_id == type_id).update({Task.type_id: None}, synchronize_session=False)
+    db.delete(row)
+    db.commit()
+    return RedirectResponse(_classifiers_back(ok="Тип удалён"), status_code=303)
 
 
 @router.post("/web/settings/household")
@@ -712,14 +870,16 @@ def add_user(
     login: str = Form(),
     role: str = Form(),
     password: str = Form(),
+    back: str = Form(""),
     db: Session = Depends(get_db),
 ):
+    dest = "classifiers" if back == "classifiers" else "family"
     if not is_admin(_me(request), db):
-        return _render(request, db, "family", "Добавлять людей может только администратор")
+        return _render(request, db, dest, "Добавлять людей может только администратор")
     if db.get(Role, role) is None:
-        return _render(request, db, "family", "Неизвестная роль")
+        return _render(request, db, dest, "Неизвестная роль")
     if len(password) < 4:
-        return _render(request, db, "family", "Пароль — минимум 4 символа")
+        return _render(request, db, dest, "Пароль — минимум 4 символа")
     household = seed_default_household(db)
     user = User(
         household_id=household.id,
@@ -734,8 +894,8 @@ def add_user(
         db.commit()
     except IntegrityError:
         db.rollback()
-        return _render(request, db, "family", "Такой login уже есть")
-    return RedirectResponse("/family?ok=Человек добавлен", status_code=303)
+        return _render(request, db, dest, "Такой login уже есть")
+    return RedirectResponse(f"/{dest}?ok=Человек добавлен", status_code=303)
 
 
 @router.post("/web/tasks")
@@ -747,6 +907,7 @@ def add_task(
     status: str = Form(TaskStatus.open.value),
     due_at: str = Form(""),
     importance: str = Form(TaskImportance.normal.value),
+    type_id: str = Form(""),
     needs_control: str = Form(""),
     repeat_rule: str = Form(""),
     mon: str = Form(""),
@@ -769,23 +930,20 @@ def add_task(
         person = db.get(User, assigned)
         if person is None:
             return RedirectResponse(_dela_back(request, error="Такого человека нет"), status_code=303)
+    picked_type = _parse_type_id(db, type_id)
+    if picked_type == "Такого типа нет":
+        return RedirectResponse(_dela_back(request, error="Такого типа нет"), status_code=303)
     if status not in {s.value for s in TaskStatus}:
         status = TaskStatus.open.value
-    parsed_due = None
-    if due_at.strip():
-        try:
-            parsed_due = datetime.fromisoformat(due_at)
-        except ValueError:
-            try:
-                parsed_due = datetime.combine(date.fromisoformat(due_at), datetime.min.time())
-            except ValueError:
-                return RedirectResponse(_dela_back(request, error="Неправильная дата"), status_code=303)
+    parsed_due = _parse_due(due_at)
+    if parsed_due == "Неправильная дата":
+        return RedirectResponse(_dela_back(request, error="Неправильная дата"), status_code=303)
     actor = getattr(request.state, "user", None)
     flags = (mon, tue, wed, thu, fri, sat, sun)
-    repeat_days = ",".join(str(index) for index, flag in enumerate(flags, start=1) if flag == "1")
-    rule, days = clean_repeat(repeat_rule, repeat_days)
-    if repeat_rule.strip().lower() == "weekly" and not days:
-        return RedirectResponse(_dela_back(request, error="Выберите дни повтора"), status_code=303)
+    repeat = _repeat_from_form(repeat_rule, flags)
+    if isinstance(repeat, str):
+        return RedirectResponse(_dela_back(request, error=repeat), status_code=303)
+    rule, days = repeat
     task = Task(
         household_id=household.id,
         title=title,
@@ -793,11 +951,12 @@ def add_task(
         assignee_id=assigned,
         created_by_id=actor.id if actor is not None else None,
         status=status,
-        due_at=parsed_due,
+        due_at=parsed_due if isinstance(parsed_due, datetime) else datetime.combine(date.today(), datetime.min.time()),
         importance=importance,
         needs_control=needs_control == "1",
         repeat_rule=rule,
         repeat_days=days,
+        type_id=picked_type if isinstance(picked_type, int) else None,
     )
     db.add(task)
     db.commit()
@@ -847,10 +1006,7 @@ def remind_task_web(task_id: int, request: Request, db: Session = Depends(get_db
 def edit_user_page(user_id: int, request: Request, db: Session = Depends(get_db)):
     if not is_admin(_me(request), db):
         return RedirectResponse("/family", status_code=303)
-    row = db.get(User, user_id)
-    if row is None:
-        return RedirectResponse("/family?error=Человек не найден", status_code=303)
-    return _edit(request, db, "edit_user.html", row)
+    return RedirectResponse("/classifiers", status_code=303)
 
 
 @router.post("/web/users/{user_id}")
@@ -862,21 +1018,24 @@ def save_user(
     role: str = Form(),
     password: str = Form(""),
     wifi_mac: str = Form(""),
+    back: str = Form(""),
     db: Session = Depends(get_db),
 ):
+    dest = "classifiers" if back == "classifiers" else "family"
+    fail = (lambda message: RedirectResponse(f"/classifiers?error={quote(message)}", status_code=303)) if dest == "classifiers" else (lambda message: _edit(request, db, "edit_user.html", row, message))
     if not is_admin(_me(request), db):
-        return RedirectResponse("/family", status_code=303)
+        return RedirectResponse(f"/{dest}", status_code=303)
     row = db.get(User, user_id)
     if row is None:
-        return RedirectResponse("/family?error=Человек не найден", status_code=303)
+        return RedirectResponse(f"/{dest}?error=Человек не найден", status_code=303)
     if db.get(Role, role) is None:
-        return _edit(request, db, "edit_user.html", row, "Неизвестная роль")
+        return fail("Неизвестная роль")
     login = login.strip()
     display_name = display_name.strip()
     if len(login) < 2 or not display_name:
-        return _edit(request, db, "edit_user.html", row, "Нужны login и display_name")
+        return fail("Нужны имя и логин")
     if password and len(password) < 4:
-        return _edit(request, db, "edit_user.html", row, "Пароль — минимум 4 символа или пусто")
+        return fail("Пароль — минимум 4 символа или пусто")
     row.login = login
     row.display_name = display_name
     row.role = role
@@ -887,21 +1046,22 @@ def save_user(
         db.commit()
     except IntegrityError:
         db.rollback()
-        return _edit(request, db, "edit_user.html", row, "Такой login уже есть")
-    return RedirectResponse("/family?ok=Сохранено", status_code=303)
+        return fail("Такой login уже есть")
+    return RedirectResponse(f"/{dest}?ok=Сохранено", status_code=303)
 
 
 @router.post("/web/users/{user_id}/delete")
-def delete_user(user_id: int, request: Request, db: Session = Depends(get_db)):
+def delete_user(user_id: int, request: Request, back: str = Form(""), db: Session = Depends(get_db)):
+    dest = "classifiers" if back == "classifiers" else "family"
     if not is_admin(_me(request), db):
-        return RedirectResponse("/family", status_code=303)
+        return RedirectResponse(f"/{dest}", status_code=303)
     row = db.get(User, user_id)
     if row is None:
-        return RedirectResponse("/family?error=Человек не найден", status_code=303)
+        return RedirectResponse(f"/{dest}?error=Человек не найден", status_code=303)
     if row.id == _me(request).id:
-        return RedirectResponse("/family?error=Нельзя удалить себя", status_code=303)
+        return RedirectResponse(f"/{dest}?error=Нельзя удалить себя", status_code=303)
     if db.query(User).count() <= 1:
-        return RedirectResponse("/family?error=Нельзя удалить последнего", status_code=303)
+        return RedirectResponse(f"/{dest}?error=Нельзя удалить последнего", status_code=303)
     db.query(AuthSession).filter(AuthSession.user_id == user_id).delete(synchronize_session=False)
     db.query(Task).filter(Task.assignee_id == user_id).update(
         {Task.assignee_id: None},
@@ -909,7 +1069,7 @@ def delete_user(user_id: int, request: Request, db: Session = Depends(get_db)):
     )
     db.delete(row)
     db.commit()
-    return RedirectResponse("/family?ok=Человек удалён", status_code=303)
+    return RedirectResponse(f"/{dest}?ok=Человек удалён", status_code=303)
 
 
 @router.get("/edit/tasks/{task_id}", response_class=HTMLResponse)
@@ -917,8 +1077,8 @@ def edit_task_page(task_id: int, request: Request, db: Session = Depends(get_db)
     row = db.get(Task, task_id)
     actor = getattr(request.state, "user", None)
     if row is None or not task_readable(db, row, actor):
-        return RedirectResponse("/?error=Эту задачу нельзя открыть", status_code=303)
-    return _edit(request, db, "edit_task.html", row)
+        return RedirectResponse("/dela?error=Эту задачу нельзя открыть", status_code=303)
+    return RedirectResponse(f"/dela?edit={task_id}", status_code=303)
 
 
 @router.post("/web/tasks/{task_id}")
@@ -972,6 +1132,68 @@ def save_task(
     return RedirectResponse("/?ok=task сохранён", status_code=303)
 
 
+@router.post("/web/tasks/{task_id}/edit")
+def edit_task_from_list(
+    task_id: int,
+    request: Request,
+    title: str = Form(),
+    assignee_id: str = Form(""),
+    description: str = Form(""),
+    due_at: str = Form(""),
+    importance: str = Form(TaskImportance.normal.value),
+    type_id: str = Form(""),
+    needs_control: str = Form(""),
+    repeat_rule: str = Form(""),
+    mon: str = Form(""),
+    tue: str = Form(""),
+    wed: str = Form(""),
+    thu: str = Form(""),
+    fri: str = Form(""),
+    sat: str = Form(""),
+    sun: str = Form(""),
+    db: Session = Depends(get_db),
+):
+    row = db.get(Task, task_id)
+    actor = getattr(request.state, "user", None)
+    if row is None:
+        return RedirectResponse(_dela_back(request, error="task не найден"), status_code=303)
+    error = task_edit_error(db, row, actor)
+    if error:
+        return RedirectResponse(_dela_back(request, error=error), status_code=303)
+    assigned = int(assignee_id) if assignee_id else None
+    if assigned is not None:
+        person = db.get(User, assigned)
+        if person is None:
+            return RedirectResponse(_dela_back(request, error="Такого человека нет", edit=task_id), status_code=303)
+    picked_type = _parse_type_id(db, type_id)
+    if picked_type == "Такого типа нет":
+        return RedirectResponse(_dela_back(request, error="Такого типа нет", edit=task_id), status_code=303)
+    parsed_due = _parse_due(due_at)
+    if parsed_due == "Неправильная дата":
+        return RedirectResponse(_dela_back(request, error="Неправильная дата", edit=task_id), status_code=303)
+    flags = (mon, tue, wed, thu, fri, sat, sun)
+    repeat = _repeat_from_form(repeat_rule, flags)
+    if isinstance(repeat, str):
+        return RedirectResponse(_dela_back(request, error=repeat, edit=task_id), status_code=303)
+    rule, days = repeat
+    content_error = apply_task_content(
+        row,
+        title=title,
+        description=description,
+        assignee_id=assigned,
+        due_at=parsed_due if isinstance(parsed_due, datetime) else None,
+        importance=importance,
+        needs_control=needs_control == "1",
+        repeat_rule=rule,
+        repeat_days=days,
+        type_id=picked_type if isinstance(picked_type, int) else None,
+    )
+    if content_error:
+        return RedirectResponse(_dela_back(request, error=content_error, edit=task_id), status_code=303)
+    db.commit()
+    return RedirectResponse(_dela_back(request, ok="Задача сохранена"), status_code=303)
+
+
 @router.post("/web/tasks/{task_id}/remove")
 def remove_archived_task(task_id: int, request: Request, db: Session = Depends(get_db)):
     task = db.get(Task, task_id)
@@ -997,53 +1219,85 @@ def delete_task(task_id: int, request: Request, db: Session = Depends(get_db)):
     return RedirectResponse("/?ok=Задача в архиве", status_code=303)
 
 
-_TASK_SCOPES = {"active", "archive", "all"}
-_TASK_WHOS = {"all", "mine", "author"}
+_TASK_SCOPES = ("active", "archive")
+_TASK_WHOS = ("mine", "author")
+_TASK_IMPS = ("low", "normal", "high")
+_SCOPE_LABELS = {"active": "Активные", "archive": "Архив"}
+_WHO_LABELS = {"mine": "Мне", "author": "От меня"}
+_IMP_LABELS = {"low": "Низкая", "normal": "Обычная", "high": "Высокая"}
 
 
-def _task_view(scope: str | None, who: str | None, high: str | None) -> tuple[str, str, bool]:
-    return (
-        scope if scope in _TASK_SCOPES else "active",
-        who if who in _TASK_WHOS else "all",
-        high == "1",
-    )
+def _split_values(raw_values: list[str], allowed: tuple[str, ...]) -> list[str]:
+    picked: list[str] = []
+    for raw in raw_values:
+        for piece in str(raw).split(","):
+            value = piece.strip()
+            if value in allowed and value not in picked:
+                picked.append(value)
+    return picked
 
 
-def _tasks_query(scope: str, who: str, high: bool) -> str:
+def _task_filters(request: Request) -> dict:
+    params = request.query_params
+    applied = params.get("f") == "1"
+    scopes = _split_values(params.getlist("scope"), _TASK_SCOPES + ("all",))
+    if "all" in scopes:
+        scopes = list(_TASK_SCOPES)
+    if not applied and not scopes:
+        scopes = ["active"]
+    whos = _split_values(params.getlist("who"), _TASK_WHOS + ("all",))
+    if "all" in whos:
+        whos = []
+    imps = _split_values(params.getlist("imp"), _TASK_IMPS)
+    if params.get("high") == "1" and "high" not in imps:
+        imps.append("high")
+    kinds: list[int] = []
+    for raw in params.getlist("kind"):
+        for piece in str(raw).split(","):
+            if piece.isdigit():
+                type_id = int(piece)
+                if type_id not in kinds:
+                    kinds.append(type_id)
+    return {"scopes": scopes, "whos": whos, "imps": imps, "kinds": kinds}
+
+
+def _tasks_query(filters: dict) -> str:
     parts: list[str] = []
-    if scope != "active":
-        parts.append(f"scope={scope}")
-    if who != "all":
-        parts.append(f"who={who}")
-    if high:
-        parts.append("high=1")
+    scopes = filters["scopes"]
+    default_active = scopes == ["active"]
+    if not default_active:
+        parts.append("f=1")
+        if set(scopes) == set(_TASK_SCOPES) or not scopes:
+            parts.append("scope=all")
+        else:
+            parts.extend(f"scope={value}" for value in scopes)
+    for value in filters["whos"]:
+        parts.append(f"who={value}")
+    for value in filters["imps"]:
+        parts.append(f"imp={value}")
+    for value in filters["kinds"]:
+        parts.append(f"kind={value}")
     return "&".join(parts)
 
 
-def _filter_href(base: tuple[str, str, bool], **over) -> str:
-    scope, who, high = base
-    if "scope" in over:
-        scope = over["scope"]
-    if "who" in over:
-        who = over["who"]
-    if "high" in over:
-        high = bool(over["high"])
-    query = _tasks_query(scope, who, high)
-    if not query:
-        return "/dela"
-    return "/dela?" + query
+def _filter_summary(values: list[str], labels: dict[str, str], empty: str) -> str:
+    if not values:
+        return empty
+    return ", ".join(labels.get(value, value) for value in values)
 
 
-def _dela_back(request: Request, ok: str | None = None, error: str | None = None) -> str:
-    scope, who, high = _task_view(
-        request.query_params.get("scope"),
-        request.query_params.get("who"),
-        request.query_params.get("high"),
-    )
+def _dela_back(
+    request: Request,
+    ok: str | None = None,
+    error: str | None = None,
+    edit: int | None = None,
+) -> str:
     parts: list[str] = []
-    filters = _tasks_query(scope, who, high)
+    filters = _tasks_query(_task_filters(request))
     if filters:
         parts.append(filters)
+    if edit is not None:
+        parts.append(f"edit={edit}")
     if ok:
         parts.append(f"ok={quote(ok)}")
     if error:
@@ -1053,39 +1307,87 @@ def _dela_back(request: Request, ok: str | None = None, error: str | None = None
     return "/dela?" + "&".join(parts)
 
 
+def _parse_due(raw: str) -> datetime | None | str:
+    text = raw.strip()
+    if not text:
+        return None
+    try:
+        return datetime.fromisoformat(text)
+    except ValueError:
+        try:
+            return datetime.combine(date.fromisoformat(text), datetime.min.time())
+        except ValueError:
+            return "Неправильная дата"
+
+
+def _repeat_from_form(repeat_rule: str, flags: tuple[str, ...]) -> tuple[str, str] | str:
+    repeat_days = ",".join(str(index) for index, flag in enumerate(flags, start=1) if flag == "1")
+    rule, days = clean_repeat(repeat_rule, repeat_days)
+    if repeat_rule.strip().lower() == "weekly" and not days:
+        return "Выберите дни повтора"
+    return rule, days
+
+
 @router.get("/dela", response_class=HTMLResponse)
 def tasks_page(
     request: Request,
     error: str | None = None,
     ok: str | None = None,
-    scope: str = "active",
-    who: str = "all",
-    high: str = "",
+    edit: str = "",
     db: Session = Depends(get_db),
 ):
     ctx = _ctx(request, db, "tasks", error, ok)
-    scope, who, high_on = _task_view(scope, who, high)
+    filters = _task_filters(request)
+    known_types = {item.id for item in ctx["task_types"]}
+    filters["kinds"] = [type_id for type_id in filters["kinds"] if type_id in known_types]
     user = ctx["current_user"]
     user_id = user.id if user is not None else None
+    scopes = set(filters["scopes"])
+    show_active = not scopes or "active" in scopes
+    show_archive = not scopes or "archive" in scopes
     picked = []
     for task in ctx["tasks"]:
-        if high_on and task.importance != "high":
+        if filters["imps"] and task.importance not in filters["imps"]:
             continue
-        if who == "mine" and task.assignee_id != user_id:
+        if filters["whos"]:
+            mine = task.assignee_id == user_id
+            author = task.created_by_id == user_id
+            if not (("mine" in filters["whos"] and mine) or ("author" in filters["whos"] and author)):
+                continue
+        if filters["kinds"] and task.type_id not in filters["kinds"]:
             continue
-        if who == "author" and task.created_by_id != user_id:
+        if task.archived and not show_archive:
             continue
-        if scope == "active" and task.archived:
-            continue
-        if scope == "archive" and not task.archived:
+        if not task.archived and not show_active:
             continue
         picked.append(task)
     ctx["tasks"] = picked
-    ctx["scope"] = scope
-    ctx["who"] = who
-    ctx["high"] = high_on
-    ctx["filter_qs"] = _tasks_query(scope, who, high_on)
-    ctx["filter_href"] = lambda **kw: _filter_href((scope, who, high_on), **kw)
+    ctx["scopes"] = filters["scopes"]
+    ctx["whos"] = filters["whos"]
+    ctx["imps"] = filters["imps"]
+    ctx["kinds"] = filters["kinds"]
+    ctx["show_active"] = show_active
+    ctx["show_archive"] = show_archive
+    ctx["scope_summary"] = _filter_summary(filters["scopes"], _SCOPE_LABELS, "Все")
+    ctx["who_summary"] = _filter_summary(filters["whos"], _WHO_LABELS, "Все")
+    ctx["imp_summary"] = _filter_summary(filters["imps"], _IMP_LABELS, "Все")
+    kind_labels = {str(item.id): item.title for item in ctx["task_types"]}
+    ctx["kind_summary"] = _filter_summary([str(item) for item in filters["kinds"]], kind_labels, "Все")
+    ctx["filters_default"] = filters["scopes"] == ["active"] and not filters["whos"] and not filters["imps"] and not filters["kinds"]
+    query = _tasks_query(filters)
+    ctx["filter_qs"] = query
+    ctx["filter_href"] = "/dela" if not query else "/dela?" + query
+    ctx["edit_task"] = None
+    ctx["edit_days"] = set()
+    if edit.isdigit():
+        row = db.get(Task, int(edit))
+        actor = getattr(request.state, "user", None)
+        edit_error = None if row is None else task_edit_error(db, row, actor)
+        if row is None or edit_error:
+            ctx["error"] = error or edit_error or "Эту задачу нельзя изменить"
+        else:
+            ctx["edit_task"] = row
+            ctx["edit_days"] = {piece for piece in (row.repeat_days or "").split(",") if piece}
     return templates.TemplateResponse("tasks.html", ctx)
 
 
@@ -1119,9 +1421,24 @@ def home_page(
     ok: str | None = None,
     db: Session = Depends(get_db),
 ):
+    if not presence_enabled(db):
+        return RedirectResponse("/dela", status_code=303)
     ctx = _ctx(request, db, "home", error, ok)
     ctx["presence"] = load_presence(db)
     return templates.TemplateResponse("home.html", ctx)
+
+
+@router.post("/web/settings/presence")
+def save_presence(
+    request: Request,
+    enabled: str = Form(""),
+    db: Session = Depends(get_db),
+):
+    denied = _require_admin_settings(request, db)
+    if denied is not None:
+        return denied
+    set_presence_enabled(db, bool(enabled))
+    return RedirectResponse("/settings?ok=Настройка «кто дома» сохранена", status_code=303)
 
 
 @router.post("/web/settings/router")
