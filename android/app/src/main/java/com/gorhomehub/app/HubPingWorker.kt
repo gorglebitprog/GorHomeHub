@@ -14,7 +14,11 @@ class HubPingWorker(
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val app = applicationContext as GorHomeHubApp
-        val online = runCatching { app.api.ping() }.isSuccess
+        val status = runCatching { app.api.ping() }.getOrNull()
+        val online = status != null
+        if (status != null) {
+            app.session.presenceEnabled = status.presence_enabled
+        }
         LauncherIcon.setOnline(applicationContext, online)
         if (online) {
             runCatching { Outbox(applicationContext).flush(app.api) }

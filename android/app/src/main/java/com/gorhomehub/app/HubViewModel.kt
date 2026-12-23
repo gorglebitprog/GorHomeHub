@@ -29,6 +29,7 @@ private data class RefreshPack(
     val canSeeFamily: Boolean,
     val router: RouterDto?,
     val tailscaleUrl: String,
+    val presenceEnabled: Boolean,
 )
 
 data class HubUiState(
@@ -71,10 +72,10 @@ data class HubUiState(
     val editRepeat: String = "",
     val editRepeatDays: String = "",
     val personComposerOpen: Boolean = false,
-    val taskScope: String = "active",
-    val taskWho: String = "all",
-    val taskHighOnly: Boolean = false,
-    val taskKindId: Int? = null,
+    val taskScopes: Set<String> = setOf("active"),
+    val taskWhos: Set<String> = emptySet(),
+    val taskImportances: Set<String> = emptySet(),
+    val taskKindIds: Set<Int> = emptySet(),
     val userId: Int = 0,
     val calYear: Int = 0,
     val calMonth: Int = 0,
@@ -96,6 +97,7 @@ data class HubUiState(
     val role: String = "",
     val canSeeFamily: Boolean = false,
     val isAdmin: Boolean = false,
+    val presenceEnabled: Boolean = true,
     val roles: List<RoleDto> = emptyList(),
     val householdId: Int = 0,
     val householdName: String = "",
@@ -135,6 +137,7 @@ class HubViewModel(
     var state by mutableStateOf(
         HubUiState(
             loggedIn = session.isLoggedIn,
+            presenceEnabled = session.presenceEnabled,
             homeUrl = session.homeUrl,
             remoteUrl = session.remoteUrl,
             routeLabel = session.routeLabel(),
@@ -208,8 +211,10 @@ class HubViewModel(
         state = state.copy(taskTypeId = id)
     }
 
-    fun onTaskKind(id: Int?) {
-        state = state.copy(taskKindId = if (state.taskKindId == id) null else id)
+    fun toggleTaskKind(id: Int) {
+        val next = state.taskKindIds.toMutableSet()
+        if (!next.add(id)) next.remove(id)
+        state = state.copy(taskKindIds = next)
     }
 
     fun onNewTypeTitle(value: String) {
@@ -314,16 +319,22 @@ class HubViewModel(
         state = state.copy(eventPersonId = id)
     }
 
-    fun onTaskScope(value: String) {
-        state = state.copy(taskScope = value)
+    fun toggleTaskScope(value: String) {
+        val next = state.taskScopes.toMutableSet()
+        if (!next.add(value)) next.remove(value)
+        state = state.copy(taskScopes = next)
     }
 
-    fun onTaskWho(value: String) {
-        state = state.copy(taskWho = value)
+    fun toggleTaskWho(value: String) {
+        val next = state.taskWhos.toMutableSet()
+        if (!next.add(value)) next.remove(value)
+        state = state.copy(taskWhos = next)
     }
 
-    fun onTaskHighOnly(value: Boolean) {
-        state = state.copy(taskHighOnly = value)
+    fun toggleTaskImportance(value: String) {
+        val next = state.taskImportances.toMutableSet()
+        if (!next.add(value)) next.remove(value)
+        state = state.copy(taskImportances = next)
     }
 
     fun onEventTitle(value: String) {
@@ -377,7 +388,11 @@ class HubViewModel(
     }
 
     fun openTab(tab: String) {
-        val next = if (tab == "family" && !state.canSeeFamily) "tasks" else tab
+        val next = when {
+            tab == "family" && !state.canSeeFamily -> "tasks"
+            tab == "home" && !state.presenceEnabled -> "tasks"
+            else -> tab
+        }
         state = state.copy(tab = next, settingsSaved = false, error = null)
     }
 
@@ -446,7 +461,9 @@ class HubViewModel(
                 probeHub()
                 if (session.isLoggedIn && !state.hubSleeping) {
                     withContext(Dispatchers.IO) {
-                        runCatching { ArrivalPoller.poll(app) }
+                        if (session.presenceEnabled) {
+                            runCatching { ArrivalPoller.poll(app) }
+                        }
                         runCatching { ReminderPoller.poll(app) }
                         runCatching { NoticePoller.poll(app) }
                         runCatching { UpdatePoller.poll(app) }
@@ -464,8 +481,18 @@ class HubViewModel(
     }
 
     private suspend fun probeHub() {
-        val online = withContext(Dispatchers.IO) {
-            runCatching { api.ping() }.isSuccess
+        val status = withContext(Dispatchers.IO) {
+            runCatching { api.ping() }.getOrNull()
+        }
+        val online = status != null
+        if (status != null) {
+            session.presenceEnabled = status.presence_enabled
+            if (state.presenceEnabled != status.presence_enabled) {
+                state = state.copy(
+                    presenceEnabled = status.presence_enabled,
+                    tab = if (!status.presence_enabled && state.tab == "home") "tasks" else state.tab,
+                )
+            }
         }
         markHub(online)
         if (!online) {
@@ -523,15 +550,16 @@ class HubViewModel(
                     val users = api.users()
                     val types = runCatching { api.taskTypes() }.getOrDefault(emptyList())
                     val events = runCatching { api.events() }.getOrDefault(emptyList())
-                    val presence = runCatching { api.presence() }.getOrNull()
                     val roles = runCatching { api.roles() }.getOrDefault(emptyList())
                     val home = runCatching { api.households() }.getOrDefault(emptyList()).firstOrNull()
                     val mine = roles.find { it.code == session.role }
                     val admin = mine?.admin == true || session.role == "admin"
                     val seeFamily = mine?.admin == true || mine?.see_family == true ||
                         (mine == null && session.canSeeFamily)
-                    val router = if (admin) runCatching { api.router() }.getOrNull() else null
                     val status = runCatching { api.ping() }.getOrNull()
+                    val presenceOn = status?.presence_enabled ?: session.presenceEnabled
+                    val presence = if (presenceOn) runCatching { api.presence() }.getOrNull() else null
+                    val router = if (admin && presenceOn) runCatching { api.router() }.getOrNull() else null
                     RefreshPack(
                         tasks,
                         users,
@@ -545,6 +573,7 @@ class HubViewModel(
                         seeFamily,
                         router,
                         status?.tailscale_url.orEmpty(),
+                        presenceOn,
                     )
                 }
             }.onSuccess { pack ->
@@ -556,6 +585,7 @@ class HubViewModel(
                 HomeWidget.show(app, loggedIn = true, userId = session.userId, tasks = pack.tasks)
                 session.adminUser = pack.isAdmin
                 session.familyAllowed = pack.canSeeFamily
+                session.presenceEnabled = pack.presenceEnabled
                 val me = pack.users.find { it.id == session.userId }
                 state = state.copy(
                     loading = false,
@@ -570,6 +600,8 @@ class HubViewModel(
                     householdName = pack.householdName,
                     isAdmin = pack.isAdmin,
                     canSeeFamily = pack.canSeeFamily,
+                    presenceEnabled = pack.presenceEnabled,
+                    tab = if (!pack.presenceEnabled && state.tab == "home") "tasks" else state.tab,
                     routerKind = pack.router?.kind ?: state.routerKind,
                     routerUrl = pack.router?.url ?: state.routerUrl,
                     routerLogin = pack.router?.login ?: state.routerLogin,
@@ -1248,7 +1280,7 @@ class HubViewModel(
             }.onSuccess {
                 state = state.copy(
                     settingsSaved = true,
-                    taskKindId = if (state.taskKindId == id) null else state.taskKindId,
+                    taskKindIds = state.taskKindIds - id,
                     taskTypeId = if (state.taskTypeId == id) null else state.taskTypeId,
                     editTypeId = if (state.editTypeId == id) null else state.editTypeId,
                 )
@@ -1301,6 +1333,16 @@ class HubViewModel(
         launchAdmin(after = {
             state = state.copy(routerPassword = "")
         }) { api.saveRouter(kind, url, login, password) }
+    }
+
+    fun savePresence(enabled: Boolean) {
+        launchAdmin(after = {
+            session.presenceEnabled = enabled
+            state = state.copy(
+                presenceEnabled = enabled,
+                tab = if (!enabled && state.tab == "home") "tasks" else state.tab,
+            )
+        }) { api.savePresence(enabled) }
     }
 
     private fun launchAdmin(after: () -> Unit = {}, block: suspend () -> Any?) {

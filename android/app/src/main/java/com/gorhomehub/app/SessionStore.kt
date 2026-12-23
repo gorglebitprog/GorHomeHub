@@ -61,6 +61,12 @@ class SessionStore(context: Context) {
             prefs.edit().putBoolean("adminUser", value).apply()
         }
 
+    var presenceEnabled: Boolean
+        get() = prefs.getBoolean("presenceEnabled", true)
+        set(value) {
+            prefs.edit().putBoolean("presenceEnabled", value).apply()
+        }
+
     var familyAllowed: Boolean
         get() = if (prefs.contains("familyAllowed")) {
             prefs.getBoolean("familyAllowed", false)

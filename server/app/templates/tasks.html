@@ -1,33 +1,40 @@
 {% extends "base.html" %}
 {% block title %}Задачи{% endblock %}
 {% block content %}
-<nav class="filters" aria-label="Фильтр задач">
-  <a class="chip {% if scope == 'active' %}is-on{% endif %}" href="{{ filter_href(scope='active') }}">Активные</a>
-  <a class="chip {% if scope == 'archive' %}is-on{% endif %}" href="{{ filter_href(scope='archive') }}">Архив</a>
-  <a class="chip {% if scope == 'all' %}is-on{% endif %}" href="{{ filter_href(scope='all') }}">Все</a>
-  {% if who == 'mine' %}
-  <a class="chip is-on" href="{{ filter_href(who='all') }}">Мне</a>
-  {% else %}
-  <a class="chip" href="{{ filter_href(who='mine') }}">Мне</a>
-  {% endif %}
-  {% if who == 'author' %}
-  <a class="chip is-on" href="{{ filter_href(who='all') }}">От меня</a>
-  {% else %}
-  <a class="chip" href="{{ filter_href(who='author') }}">От меня</a>
-  {% endif %}
-  {% if high %}
-  <a class="chip is-on" href="{{ filter_href(high=false) }}">Высокие</a>
-  {% else %}
-  <a class="chip" href="{{ filter_href(high=true) }}">Высокие</a>
-  {% endif %}
-  {% for item in task_types %}
-  {% if kind == item.id %}
-  <a class="chip is-on" href="{{ filter_href(kind=none) }}" style="border-color: {{ item.color }}; color: {{ item.color }}">{{ item.title }}</a>
-  {% else %}
-  <a class="chip" href="{{ filter_href(kind=item.id) }}">{{ item.title }}</a>
-  {% endif %}
-  {% endfor %}
-</nav>
+<form class="filters" id="task-filters" method="get" action="/dela" aria-label="Фильтр задач">
+  <input type="hidden" name="f" value="1">
+  <details class="combo">
+    <summary>Список: {{ scope_summary }}</summary>
+    <div class="combo-menu">
+      <label class="check"><input type="checkbox" name="scope" value="active" {% if 'active' in scopes %}checked{% endif %}> Активные</label>
+      <label class="check"><input type="checkbox" name="scope" value="archive" {% if 'archive' in scopes %}checked{% endif %}> Архив</label>
+    </div>
+  </details>
+  <details class="combo">
+    <summary>Кто: {{ who_summary }}</summary>
+    <div class="combo-menu">
+      <label class="check"><input type="checkbox" name="who" value="mine" {% if 'mine' in whos %}checked{% endif %}> Мне</label>
+      <label class="check"><input type="checkbox" name="who" value="author" {% if 'author' in whos %}checked{% endif %}> От меня</label>
+    </div>
+  </details>
+  <details class="combo">
+    <summary>Важность: {{ imp_summary }}</summary>
+    <div class="combo-menu">
+      <label class="check"><input type="checkbox" name="imp" value="low" {% if 'low' in imps %}checked{% endif %}> Низкая</label>
+      <label class="check"><input type="checkbox" name="imp" value="normal" {% if 'normal' in imps %}checked{% endif %}> Обычная</label>
+      <label class="check"><input type="checkbox" name="imp" value="high" {% if 'high' in imps %}checked{% endif %}> Высокая</label>
+    </div>
+  </details>
+  <details class="combo">
+    <summary>Тип: {{ kind_summary }}</summary>
+    <div class="combo-menu">
+      {% for item in task_types %}
+      <label class="check"><input type="checkbox" name="kind" value="{{ item.id }}" {% if item.id in kinds %}checked{% endif %}> {{ item.title }}</label>
+      {% endfor %}
+    </div>
+  </details>
+  <noscript><button type="submit">Показать</button></noscript>
+</form>
 
 {% if edit_task %}
 <section class="card composer">
@@ -89,20 +96,20 @@
     </label>
     <div class="actions">
       <button type="submit">Сохранить</button>
-      <a href="{{ filter_href() }}">Отмена</a>
+      <a href="{{ filter_href }}">Отмена</a>
     </div>
   </form>
 </section>
 {% endif %}
 
-{% if scope != 'archive' %}
+{% if show_active %}
 <section class="card">
   <h2>Активные</h2>
   {% set active = tasks | rejectattr("archived") | list %}
   {% if active %}
   <ul class="events">
     {% for task in active %}
-    <li>
+    <li {% if task.task_type %}class="task-typed" style="--type-color: {{ task.task_type.color }}"{% endif %}>
       <div>
         <strong>{{ task.title }}</strong>
         <span>
@@ -155,19 +162,19 @@
     {% endfor %}
   </ul>
   {% else %}
-  <p class="empty">{% if scope == 'active' and who == 'all' and not high and not kind %}Нет активных задач.{% else %}Нет таких активных задач.{% endif %}</p>
+  <p class="empty">{% if filters_default %}Нет активных задач.{% else %}Нет таких активных задач.{% endif %}</p>
   {% endif %}
 </section>
 {% endif %}
 
-{% if scope != 'active' %}
+{% if show_archive %}
 {% set archive = tasks | selectattr("archived") | list %}
 <section class="card">
   <h2>Архив</h2>
   {% if archive %}
   <ul class="events">
     {% for task in archive %}
-    <li>
+    <li {% if task.task_type %}class="task-typed" style="--type-color: {{ task.task_type.color }}"{% endif %}>
       <div>
         <strong>{{ task.title }}</strong>
         <span>
@@ -193,7 +200,7 @@
     {% endfor %}
   </ul>
   {% else %}
-  <p class="empty">{% if scope == 'archive' and who == 'all' and not high and not kind %}Архив пуст.{% else %}В архиве ничего не нашлось.{% endif %}</p>
+  <p class="empty">{% if scopes == ['archive'] and not whos and not imps and not kinds %}Архив пуст.{% else %}В архиве ничего не нашлось.{% endif %}</p>
   {% endif %}
 </section>
 {% endif %}

@@ -51,7 +51,7 @@ from app.routers.tasks import (
     task_readable,
 )
 from app.routers.presence import presence as load_presence
-from app.settings_store import get_router_config, get_setting, set_setting
+from app.settings_store import get_router_config, get_setting, presence_enabled, set_presence_enabled, set_setting
 from app.tailscale import tailscale_ipv4
 from app.security import hash_password, verify_password
 from app.seed import seed_default_household, seed_task_types
@@ -109,6 +109,7 @@ def _ctx(
         "current_user": current_user,
         "is_admin": admin,
         "can_see_family": can_see_family(current_user, db),
+        "presence_enabled": presence_enabled(db),
         "db_path": str(DB_PATH),
         "tailscale_ipv4": ts_ip,
         "tailscale_url": f"http://{ts_ip}:8000" if ts_ip else "",
@@ -285,6 +286,7 @@ def _board_payload(ctx: dict, presence) -> dict:
                 "title": task.title,
                 "importance": task.importance,
                 "meta": " · ".join(bits),
+                "color": task.task_type.color if task.task_type is not None else "",
             }
         )
     members = sorted(presence.members, key=lambda member: (not member.home, member.display_name.lower()))
@@ -635,7 +637,7 @@ def family_page(
     if not can_see_family(_me(request), db):
         return RedirectResponse("/dela", status_code=303)
     ctx = _ctx(request, db, "family", error, ok)
-    if is_admin(_me(request), db):
+    if is_admin(_me(request), db) and presence_enabled(db):
         presence = load_presence(db)
         ctx["unknown_hosts"] = presence.unknown_hosts
     else:
@@ -1004,10 +1006,7 @@ def remind_task_web(task_id: int, request: Request, db: Session = Depends(get_db
 def edit_user_page(user_id: int, request: Request, db: Session = Depends(get_db)):
     if not is_admin(_me(request), db):
         return RedirectResponse("/family", status_code=303)
-    row = db.get(User, user_id)
-    if row is None:
-        return RedirectResponse("/family?error=Человек не найден", status_code=303)
-    return _edit(request, db, "edit_user.html", row)
+    return RedirectResponse("/classifiers", status_code=303)
 
 
 @router.post("/web/users/{user_id}")
@@ -1078,8 +1077,8 @@ def edit_task_page(task_id: int, request: Request, db: Session = Depends(get_db)
     row = db.get(Task, task_id)
     actor = getattr(request.state, "user", None)
     if row is None or not task_readable(db, row, actor):
-        return RedirectResponse("/?error=Эту задачу нельзя открыть", status_code=303)
-    return _edit(request, db, "edit_task.html", row)
+        return RedirectResponse("/dela?error=Эту задачу нельзя открыть", status_code=303)
+    return RedirectResponse(f"/dela?edit={task_id}", status_code=303)
 
 
 @router.post("/web/tasks/{task_id}")
@@ -1220,52 +1219,71 @@ def delete_task(task_id: int, request: Request, db: Session = Depends(get_db)):
     return RedirectResponse("/?ok=Задача в архиве", status_code=303)
 
 
-_TASK_SCOPES = {"active", "archive", "all"}
-_TASK_WHOS = {"all", "mine", "author"}
+_TASK_SCOPES = ("active", "archive")
+_TASK_WHOS = ("mine", "author")
+_TASK_IMPS = ("low", "normal", "high")
+_SCOPE_LABELS = {"active": "Активные", "archive": "Архив"}
+_WHO_LABELS = {"mine": "Мне", "author": "От меня"}
+_IMP_LABELS = {"low": "Низкая", "normal": "Обычная", "high": "Высокая"}
 
 
-def _task_view(
-    scope: str | None,
-    who: str | None,
-    high: str | None,
-    kind: str | None = None,
-) -> tuple[str, str, bool, int | None]:
-    type_id = int(kind) if kind and kind.isdigit() else None
-    return (
-        scope if scope in _TASK_SCOPES else "active",
-        who if who in _TASK_WHOS else "all",
-        high == "1",
-        type_id,
-    )
+def _split_values(raw_values: list[str], allowed: tuple[str, ...]) -> list[str]:
+    picked: list[str] = []
+    for raw in raw_values:
+        for piece in str(raw).split(","):
+            value = piece.strip()
+            if value in allowed and value not in picked:
+                picked.append(value)
+    return picked
 
 
-def _tasks_query(scope: str, who: str, high: bool, kind: int | None = None) -> str:
+def _task_filters(request: Request) -> dict:
+    params = request.query_params
+    applied = params.get("f") == "1"
+    scopes = _split_values(params.getlist("scope"), _TASK_SCOPES + ("all",))
+    if "all" in scopes:
+        scopes = list(_TASK_SCOPES)
+    if not applied and not scopes:
+        scopes = ["active"]
+    whos = _split_values(params.getlist("who"), _TASK_WHOS + ("all",))
+    if "all" in whos:
+        whos = []
+    imps = _split_values(params.getlist("imp"), _TASK_IMPS)
+    if params.get("high") == "1" and "high" not in imps:
+        imps.append("high")
+    kinds: list[int] = []
+    for raw in params.getlist("kind"):
+        for piece in str(raw).split(","):
+            if piece.isdigit():
+                type_id = int(piece)
+                if type_id not in kinds:
+                    kinds.append(type_id)
+    return {"scopes": scopes, "whos": whos, "imps": imps, "kinds": kinds}
+
+
+def _tasks_query(filters: dict) -> str:
     parts: list[str] = []
-    if scope != "active":
-        parts.append(f"scope={scope}")
-    if who != "all":
-        parts.append(f"who={who}")
-    if high:
-        parts.append("high=1")
-    if kind is not None:
-        parts.append(f"kind={kind}")
+    scopes = filters["scopes"]
+    default_active = scopes == ["active"]
+    if not default_active:
+        parts.append("f=1")
+        if set(scopes) == set(_TASK_SCOPES) or not scopes:
+            parts.append("scope=all")
+        else:
+            parts.extend(f"scope={value}" for value in scopes)
+    for value in filters["whos"]:
+        parts.append(f"who={value}")
+    for value in filters["imps"]:
+        parts.append(f"imp={value}")
+    for value in filters["kinds"]:
+        parts.append(f"kind={value}")
     return "&".join(parts)
 
 
-def _filter_href(base: tuple[str, str, bool, int | None], **over) -> str:
-    scope, who, high, kind = base
-    if "scope" in over:
-        scope = over["scope"]
-    if "who" in over:
-        who = over["who"]
-    if "high" in over:
-        high = bool(over["high"])
-    if "kind" in over:
-        kind = over["kind"]
-    query = _tasks_query(scope, who, high, kind)
-    if not query:
-        return "/dela"
-    return "/dela?" + query
+def _filter_summary(values: list[str], labels: dict[str, str], empty: str) -> str:
+    if not values:
+        return empty
+    return ", ".join(labels.get(value, value) for value in values)
 
 
 def _dela_back(
@@ -1274,14 +1292,8 @@ def _dela_back(
     error: str | None = None,
     edit: int | None = None,
 ) -> str:
-    scope, who, high, kind = _task_view(
-        request.query_params.get("scope"),
-        request.query_params.get("who"),
-        request.query_params.get("high"),
-        request.query_params.get("kind"),
-    )
     parts: list[str] = []
-    filters = _tasks_query(scope, who, high, kind)
+    filters = _tasks_query(_task_filters(request))
     if filters:
         parts.append(filters)
     if edit is not None:
@@ -1321,41 +1333,50 @@ def tasks_page(
     request: Request,
     error: str | None = None,
     ok: str | None = None,
-    scope: str = "active",
-    who: str = "all",
-    high: str = "",
-    kind: str = "",
     edit: str = "",
     db: Session = Depends(get_db),
 ):
     ctx = _ctx(request, db, "tasks", error, ok)
-    scope, who, high_on, type_id = _task_view(scope, who, high, kind)
-    if type_id is not None and db.get(TaskType, type_id) is None:
-        type_id = None
+    filters = _task_filters(request)
+    known_types = {item.id for item in ctx["task_types"]}
+    filters["kinds"] = [type_id for type_id in filters["kinds"] if type_id in known_types]
     user = ctx["current_user"]
     user_id = user.id if user is not None else None
+    scopes = set(filters["scopes"])
+    show_active = not scopes or "active" in scopes
+    show_archive = not scopes or "archive" in scopes
     picked = []
     for task in ctx["tasks"]:
-        if high_on and task.importance != "high":
+        if filters["imps"] and task.importance not in filters["imps"]:
             continue
-        if who == "mine" and task.assignee_id != user_id:
+        if filters["whos"]:
+            mine = task.assignee_id == user_id
+            author = task.created_by_id == user_id
+            if not (("mine" in filters["whos"] and mine) or ("author" in filters["whos"] and author)):
+                continue
+        if filters["kinds"] and task.type_id not in filters["kinds"]:
             continue
-        if who == "author" and task.created_by_id != user_id:
+        if task.archived and not show_archive:
             continue
-        if type_id is not None and task.type_id != type_id:
-            continue
-        if scope == "active" and task.archived:
-            continue
-        if scope == "archive" and not task.archived:
+        if not task.archived and not show_active:
             continue
         picked.append(task)
     ctx["tasks"] = picked
-    ctx["scope"] = scope
-    ctx["who"] = who
-    ctx["high"] = high_on
-    ctx["kind"] = type_id
-    ctx["filter_qs"] = _tasks_query(scope, who, high_on, type_id)
-    ctx["filter_href"] = lambda **kw: _filter_href((scope, who, high_on, type_id), **kw)
+    ctx["scopes"] = filters["scopes"]
+    ctx["whos"] = filters["whos"]
+    ctx["imps"] = filters["imps"]
+    ctx["kinds"] = filters["kinds"]
+    ctx["show_active"] = show_active
+    ctx["show_archive"] = show_archive
+    ctx["scope_summary"] = _filter_summary(filters["scopes"], _SCOPE_LABELS, "Все")
+    ctx["who_summary"] = _filter_summary(filters["whos"], _WHO_LABELS, "Все")
+    ctx["imp_summary"] = _filter_summary(filters["imps"], _IMP_LABELS, "Все")
+    kind_labels = {str(item.id): item.title for item in ctx["task_types"]}
+    ctx["kind_summary"] = _filter_summary([str(item) for item in filters["kinds"]], kind_labels, "Все")
+    ctx["filters_default"] = filters["scopes"] == ["active"] and not filters["whos"] and not filters["imps"] and not filters["kinds"]
+    query = _tasks_query(filters)
+    ctx["filter_qs"] = query
+    ctx["filter_href"] = "/dela" if not query else "/dela?" + query
     ctx["edit_task"] = None
     ctx["edit_days"] = set()
     if edit.isdigit():
@@ -1400,9 +1421,24 @@ def home_page(
     ok: str | None = None,
     db: Session = Depends(get_db),
 ):
+    if not presence_enabled(db):
+        return RedirectResponse("/dela", status_code=303)
     ctx = _ctx(request, db, "home", error, ok)
     ctx["presence"] = load_presence(db)
     return templates.TemplateResponse("home.html", ctx)
+
+
+@router.post("/web/settings/presence")
+def save_presence(
+    request: Request,
+    enabled: str = Form(""),
+    db: Session = Depends(get_db),
+):
+    denied = _require_admin_settings(request, db)
+    if denied is not None:
+        return denied
+    set_presence_enabled(db, bool(enabled))
+    return RedirectResponse("/settings?ok=Настройка «кто дома» сохранена", status_code=303)
 
 
 @router.post("/web/settings/router")

@@ -68,6 +68,16 @@ data class RouterWrite(
 )
 
 @Serializable
+data class PresenceSetupDto(
+    val enabled: Boolean = true,
+)
+
+@Serializable
+data class PresenceSetupWrite(
+    val enabled: Boolean,
+)
+
+@Serializable
 data class NameWrite(val name: String)
 
 @Serializable
@@ -241,6 +251,7 @@ data class UnknownHostDto(
 
 @Serializable
 data class PresenceDto(
+    val enabled: Boolean = true,
     val router_ok: Boolean = false,
     val error: String? = null,
     val members: List<MemberPresenceDto> = emptyList(),
@@ -273,6 +284,7 @@ data class StatusDto(
     val status: String = "ok",
     val tailscale_ipv4: String? = null,
     val tailscale_url: String? = null,
+    val presence_enabled: Boolean = true,
 )
 
 class HubApi(private val session: SessionStore) {
@@ -340,6 +352,11 @@ class HubApi(private val session: SessionStore) {
     fun saveRouter(kind: String, url: String, login: String, password: String): RouterDto {
         val body = json.encodeToString(RouterWrite(kind, url, login, password))
         return parse { base -> request(base, "/setup/router", body.toRequestBody(media), "PUT") }
+    }
+
+    fun savePresence(enabled: Boolean): PresenceSetupDto {
+        val body = json.encodeToString(PresenceSetupWrite(enabled))
+        return parse { base -> request(base, "/setup/presence", body.toRequestBody(media), "PUT") }
     }
 
     fun renameHousehold(id: Int, name: String): HouseholdDto {

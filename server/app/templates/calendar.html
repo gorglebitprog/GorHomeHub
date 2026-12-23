@@ -45,7 +45,7 @@
   {% if day_tasks %}
   <ul class="events">
     {% for task in day_tasks %}
-    <li>
+    <li {% if task.task_type %}class="task-typed" style="--type-color: {{ task.task_type.color }}"{% endif %}>
       <div>
         <strong>{{ task.title }}</strong>
         <span>задача{% if task.task_type %} · <span style="color: {{ task.task_type.color }}">{{ task.task_type.title }}</span>{% endif %}{% if task.due_at %} · до {{ task.due_at.strftime("%d.%m") }}{% endif %}{% if task.assignee %} · {{ task.assignee.display_name }}{% endif %}{% if task.status == "review" %} · к проверке{% endif %}</span>

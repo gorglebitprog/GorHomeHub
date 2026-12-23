@@ -41,6 +41,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
@@ -193,12 +194,14 @@ fun HubApp(vm: HubViewModel) {
                     icon = { Icon(Icons.Outlined.DateRange, contentDescription = null) },
                     label = { Text("Календарь") },
                 )
-                NavigationBarItem(
-                    selected = tab == "home",
-                    onClick = { vm.openTab("home") },
-                    icon = { Icon(Icons.Outlined.Home, contentDescription = null) },
-                    label = { Text("Кто дома") },
-                )
+                if (vm.state.presenceEnabled) {
+                    NavigationBarItem(
+                        selected = tab == "home",
+                        onClick = { vm.openTab("home") },
+                        icon = { Icon(Icons.Outlined.Home, contentDescription = null) },
+                        label = { Text("Кто дома") },
+                    )
+                }
                 if (vm.state.canSeeFamily) {
                     NavigationBarItem(
                         selected = tab == "family",
@@ -228,7 +231,7 @@ fun HubApp(vm: HubViewModel) {
             }
             val inner = Modifier.weight(1f)
             when (tab) {
-                "home" -> HomeScreen(vm, inner)
+                "home" -> if (vm.state.presenceEnabled) HomeScreen(vm, inner) else TasksScreen(vm, inner)
                 "calendar" -> CalendarScreen(vm, inner)
                 "family" -> if (vm.state.canSeeFamily) FamilyScreen(vm, inner) else TasksScreen(vm, inner)
                 "classifiers" -> ClassifiersScreen(vm, inner)
@@ -403,6 +406,27 @@ private fun SettingsScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Кто дома", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Хаб опрашивает роутер, показывает вкладку и присылает уведомления, когда кто-то появляется в домашнем Wi‑Fi.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = state.presenceEnabled,
+                                onCheckedChange = { vm.savePresence(it) },
+                                enabled = !state.loading,
+                            )
+                            Text("Следить, кто дома")
+                        }
+                    }
+                }
+            }
+        }
+        if (state.isAdmin && state.presenceEnabled) {
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Роутер Wi‑Fi", style = MaterialTheme.typography.titleMedium)
                         Text("Нужен, чтобы вкладка «Кто дома» видела устройства в сети.", style = MaterialTheme.typography.bodySmall)
                         ChoiceField(
@@ -468,8 +492,8 @@ private fun TasksScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
     }
     val active = visible.filter { !it.archived }
     val archive = visible.filter { it.archived }
-    val showActive = state.taskScope != "archive"
-    val showArchive = state.taskScope != "active"
+    val showActive = state.taskScopes.isEmpty() || "active" in state.taskScopes
+    val showArchive = state.taskScopes.isEmpty() || "archive" in state.taskScopes
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -533,7 +557,7 @@ private fun TasksScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
                 Text(
                     when {
                         state.hubSleeping && state.tasks.isEmpty() -> "Сохранённых задач пока нет. Список появится, когда хаб будет включён."
-                        state.taskScope == "active" && state.taskWho == "all" && !state.taskHighOnly && state.taskKindId == null -> "Нет активных задач."
+                        state.filtersAreDefault() -> "Нет активных задач."
                         else -> "Нет таких активных задач."
                     },
                 )
@@ -557,7 +581,7 @@ private fun TasksScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
         if (showArchive) {
             item { Text("Архив", style = MaterialTheme.typography.titleMedium) }
             if (archive.isEmpty() && !state.loading) {
-                item { Text(if (state.taskScope == "archive" && state.taskWho == "all" && !state.taskHighOnly && state.taskKindId == null) "Архив пуст." else "В архиве ничего не нашлось.") }
+                item { Text(if (state.taskScopes == setOf("archive") && state.taskWhos.isEmpty() && state.taskImportances.isEmpty() && state.taskKindIds.isEmpty()) "Архив пуст." else "В архиве ничего не нашлось.") }
             }
             items(archive, key = { "arch-${it.id}" }) { task ->
                 ArchiveTaskCard(
@@ -706,7 +730,7 @@ private fun FamilyScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
                             Column(Modifier.weight(1f)) {
                                 Text(person.display_name, style = MaterialTheme.typography.titleSmall)
                                 val role = titles[person.role] ?: person.role
-                                val mac = person.wifi_mac?.let { " · $it" }.orEmpty()
+                                val mac = if (state.presenceEnabled) person.wifi_mac?.let { " · $it" }.orEmpty() else ""
                                 Text("${person.login} · $role$mac", style = MaterialTheme.typography.bodySmall)
                             }
                             if (state.isAdmin) {
@@ -717,7 +741,7 @@ private fun FamilyScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
                 }
             }
         }
-        if (state.isAdmin) {
+        if (state.isAdmin && state.presenceEnabled) {
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -750,6 +774,8 @@ private fun FamilyScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
                     }
                 }
             }
+        }
+        if (state.isAdmin) {
             item {
                 TextButton(onClick = { vm.openTab("classifiers") }) {
                     Text("Членов семьи настраивают в классификаторах")
@@ -985,7 +1011,11 @@ private fun CalendarScreen(vm: HubViewModel, modifier: Modifier = Modifier) {
                     dayTasks.forEach { task ->
                         val type = state.taskTypes.find { it.id == task.type_id }
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(type?.let { pastelTypeColor(it.color) } ?: Color.Transparent)
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
@@ -1190,7 +1220,14 @@ private fun ArchiveTaskCard(
 ) {
     var confirm by remember { mutableStateOf(false) }
     val who = assignee ?: "без исполнителя"
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = if (type != null) {
+            CardDefaults.cardColors(containerColor = pastelTypeColor(type.color))
+        } else {
+            CardDefaults.cardColors()
+        },
+    ) {
         Row(
             Modifier.padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1239,14 +1276,17 @@ private fun TaskDto.visibleTo(me: Int): Boolean {
     return assignee_id == me || created_by_id == me
 }
 
+private fun HubUiState.filtersAreDefault(): Boolean {
+    return taskScopes == setOf("active") && taskWhos.isEmpty() && taskImportances.isEmpty() && taskKindIds.isEmpty()
+}
+
 private fun TaskDto.matchesFilters(state: HubUiState): Boolean {
-    if (state.taskHighOnly && importance != "high") return false
-    if (state.taskKindId != null && type_id != state.taskKindId) return false
-    return when (state.taskWho) {
-        "mine" -> assignee_id == state.userId || id < 0
-        "author" -> created_by_id == state.userId || id < 0
-        else -> true
-    }
+    if (state.taskImportances.isNotEmpty() && importance !in state.taskImportances) return false
+    if (state.taskKindIds.isNotEmpty() && type_id !in state.taskKindIds) return false
+    if (state.taskWhos.isEmpty() || id < 0) return true
+    val mine = assignee_id == state.userId
+    val author = created_by_id == state.userId
+    return ("mine" in state.taskWhos && mine) || ("author" in state.taskWhos && author)
 }
 
 @Composable
@@ -1258,14 +1298,72 @@ private fun TaskFilters(state: HubUiState, vm: HubViewModel) {
             .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        TaskFilterChip("Активные", state.taskScope == "active") { vm.onTaskScope("active") }
-        TaskFilterChip("Архив", state.taskScope == "archive") { vm.onTaskScope("archive") }
-        TaskFilterChip("Все", state.taskScope == "all") { vm.onTaskScope("all") }
-        TaskFilterChip("Мне", state.taskWho == "mine") { vm.onTaskWho(if (state.taskWho == "mine") "all" else "mine") }
-        TaskFilterChip("От меня", state.taskWho == "author") { vm.onTaskWho(if (state.taskWho == "author") "all" else "author") }
-        TaskFilterChip("Высокие", state.taskHighOnly) { vm.onTaskHighOnly(!state.taskHighOnly) }
-        state.taskTypes.forEach { item ->
-            TaskFilterChip(item.title, state.taskKindId == item.id) { vm.onTaskKind(item.id) }
+        MultiCombo(
+            title = "Список",
+            summary = filterSummary(state.taskScopes, listOf("active" to "Активные", "archive" to "Архив"), "Все"),
+            options = listOf("active" to "Активные", "archive" to "Архив"),
+            selected = state.taskScopes,
+            onToggle = vm::toggleTaskScope,
+        )
+        MultiCombo(
+            title = "Кто",
+            summary = filterSummary(state.taskWhos, listOf("mine" to "Мне", "author" to "От меня"), "Все"),
+            options = listOf("mine" to "Мне", "author" to "От меня"),
+            selected = state.taskWhos,
+            onToggle = vm::toggleTaskWho,
+        )
+        MultiCombo(
+            title = "Важность",
+            summary = filterSummary(state.taskImportances, listOf("low" to "Низкая", "normal" to "Обычная", "high" to "Высокая"), "Все"),
+            options = listOf("low" to "Низкая", "normal" to "Обычная", "high" to "Высокая"),
+            selected = state.taskImportances,
+            onToggle = vm::toggleTaskImportance,
+        )
+        MultiCombo(
+            title = "Тип",
+            summary = filterSummary(
+                state.taskKindIds.map { it.toString() }.toSet(),
+                state.taskTypes.map { it.id.toString() to it.title },
+                "Все",
+            ),
+            options = state.taskTypes.map { it.id.toString() to it.title },
+            selected = state.taskKindIds.map { it.toString() }.toSet(),
+            onToggle = { vm.toggleTaskKind(it.toInt()) },
+        )
+    }
+}
+
+private fun filterSummary(selected: Set<String>, options: List<Pair<String, String>>, empty: String): String {
+    if (selected.isEmpty()) return empty
+    val labels = options.filter { it.first in selected }.map { it.second }
+    return if (labels.isEmpty()) empty else labels.joinToString(", ")
+}
+
+@Composable
+private fun MultiCombo(
+    title: String,
+    summary: String,
+    options: List<Pair<String, String>>,
+    selected: Set<String>,
+    onToggle: (String) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { open = true }) {
+            Text("$title: $summary")
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            options.forEach { (code, label) ->
+                DropdownMenuItem(
+                    text = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = code in selected, onCheckedChange = null)
+                            Text(label)
+                        }
+                    },
+                    onClick = { onToggle(code) },
+                )
+            }
         }
     }
 }
@@ -1327,7 +1425,14 @@ private fun TaskCard(
     val showReview = task.needs_control && task.status == "open" && assigneeHere
     val showArchive = task.needs_control && mine
     val showDone = !task.needs_control && task.status == "open" && canFinish
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = if (type != null) {
+            CardDefaults.cardColors(containerColor = pastelTypeColor(type.color))
+        } else {
+            CardDefaults.cardColors()
+        },
+    ) {
         Column(Modifier.padding(14.dp)) {
             Text(task.title, style = MaterialTheme.typography.titleMedium)
             Text(
@@ -1485,6 +1590,19 @@ private fun parseTypeColor(value: String): Color {
     val hex = value.trim().removePrefix("#")
     if (hex.length != 6) return Color(0xFF9A3B12)
     return runCatching { Color(android.graphics.Color.parseColor("#$hex")) }.getOrDefault(Color(0xFF9A3B12))
+}
+
+@Composable
+private fun pastelTypeColor(value: String): Color {
+    val tint = parseTypeColor(value)
+    val surface = MaterialTheme.colorScheme.surface
+    val amount = 0.24f
+    return Color(
+        red = surface.red * (1f - amount) + tint.red * amount,
+        green = surface.green * (1f - amount) + tint.green * amount,
+        blue = surface.blue * (1f - amount) + tint.blue * amount,
+        alpha = 1f,
+    )
 }
 
 @Composable

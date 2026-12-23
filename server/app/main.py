@@ -12,6 +12,7 @@ from app.db import SessionLocal
 from app.schema import apply_schema
 from app.routers import apk, auth, events, households, presence, roles, setup, task_types, tasks, users
 from app.routers.presence import snapshot_presence
+from app.settings_store import presence_enabled
 from app.tailscale import tailscale_ipv4
 from app import web
 from app.seed import seed_defaults
@@ -46,7 +47,8 @@ async def _watch_presence() -> None:
 def _poll_presence() -> None:
     db = SessionLocal()
     try:
-        snapshot_presence(db)
+        if presence_enabled(db):
+            snapshot_presence(db)
     finally:
         db.close()
 
@@ -95,10 +97,16 @@ def health() -> dict[str, str]:
 
 
 @app.get("/status")
-def status() -> dict[str, str | None]:
+def status() -> dict[str, str | bool | None]:
     ip = tailscale_ipv4()
+    db = SessionLocal()
+    try:
+        enabled = presence_enabled(db)
+    finally:
+        db.close()
     return {
         "status": "ok",
         "tailscale_ipv4": ip,
         "tailscale_url": f"http://{ip}:8000" if ip else None,
+        "presence_enabled": enabled,
     }

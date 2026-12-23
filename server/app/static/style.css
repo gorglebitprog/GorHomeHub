@@ -236,6 +236,18 @@ button.icon-btn:hover { background: var(--paper); }
   border-bottom: 1px solid var(--line);
 }
 
+.events li.task-typed,
+.board-tasks li.task-typed {
+  background: color-mix(in srgb, var(--type-color) 24%, var(--card));
+  border-radius: 12px;
+  padding-left: 12px;
+  padding-right: 12px;
+  border-bottom-color: transparent;
+}
+
+.events li.task-typed { margin: 6px 0; }
+.board-tasks li.task-typed { margin: 8px 0; }
+
 .pill {
   font-size: 12px;
   padding: 2px 8px;
@@ -263,6 +275,45 @@ button.icon-btn:hover { background: var(--paper); }
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  align-items: flex-start;
+}
+
+.combo {
+  position: relative;
+}
+
+.combo summary {
+  list-style: none;
+  cursor: pointer;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 13px;
+}
+
+.combo summary::-webkit-details-marker { display: none; }
+
+.combo[open] summary,
+.combo summary:hover {
+  color: var(--ink);
+}
+
+.combo-menu {
+  position: absolute;
+  z-index: 4;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 160px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
 }
 
 .chip {
